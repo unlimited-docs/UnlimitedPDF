@@ -37,10 +37,10 @@ public class PdfDocument
 
     #region Constructors and Finalizers
 
-    public PdfDocument(PdfPageSize pageSize = PdfPageSize.A4, PdfLayout pageLayout = PdfLayout.Portrait)
+    public PdfDocument(PdfPageSize pageSize = PdfPageSize.A4, PageOrientation pageOrientation = PageOrientation.Portrait)
     {
         PageSize = pageSize;
-        PageLayout = pageLayout;
+        Orientation = pageOrientation;
         _fileHeader = new PdfHeader();
         _objects = new PdfBody();
         _pages = new PdfPages();
@@ -547,7 +547,7 @@ public class PdfDocument
         {
             Parent = new PdfIndirectReference(objectNumber: 2), // Parent is the /Pages object
             Contents = new PdfIndirectReference(objectNumber: contentStreamObjectNumber),
-            MediaBox = size.ToMediaBoxString(PageLayout)
+            MediaBox = size.ToMediaBoxString(Orientation)
         };
 
         var pageObject = new PdfObject(objectNumber: pageObjectNumber, content: pageInternal.ToString());
@@ -1083,7 +1083,7 @@ public class PdfDocument
             right = rule.MarginRight ?? right;
         }
 
-        return new EffectiveSettings(MarginTop, MarginBottom, left, right, headerHeight, headerHidden, footerHeight, footerHidden, topGap, bottomGap, PageLayout);
+        return new EffectiveSettings(MarginTop, MarginBottom, left, right, headerHeight, headerHidden, footerHeight, footerHidden, topGap, bottomGap, Orientation);
     }
 
     // Fingerprints everything the planner reads from the caller pages: each root's size and flow start, and each
@@ -1479,7 +1479,7 @@ public class PdfDocument
     /// <summary>
     /// Gets or sets the default page layout for the document
     /// </summary>
-    public PdfLayout PageLayout { get; set; }
+    public PageOrientation Orientation { get; set; }
     
     /// <summary>
     /// Gets or sets whether each <see cref="AddPages"/> call adds one top-level bookmark holding the file's bookmarks

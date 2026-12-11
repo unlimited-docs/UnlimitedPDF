@@ -14,7 +14,7 @@ namespace UnlimitedPDF.Models.Internal.Layout;
 /// <param name="FooterHidden">Whether the footer is hidden.</param>
 /// <param name="BodyMarginTop">The space between the header band and the body.</param>
 /// <param name="BodyMarginBottom">The space between the body and the footer band.</param>
-/// <param name="PageLayout">The layout of the page</param>
+/// <param name="Orientation">The orientation of the page</param>
 internal sealed record EffectiveSettings(
     double MarginTop,
     double MarginBottom,
@@ -26,4 +26,4 @@ internal sealed record EffectiveSettings(
     bool FooterHidden,
     double BodyMarginTop,
     double BodyMarginBottom,
-    PdfLayout PageLayout);
+    PageOrientation Orientation);

@@ -1,6 +1,6 @@
 namespace UnlimitedPDF;
 
-public enum PdfLayout
+public enum PageOrientation
 {
     Portrait,
     Landscape
