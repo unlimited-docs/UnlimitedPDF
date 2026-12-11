@@ -14,13 +14,14 @@ public static class PdfPageSizeExtensions
     /// Returns the width and height of a page size, in points (1/72 in).
     /// </summary>
     /// <param name="pageSize">The page size.</param>
+    /// <param name="orientation">The layout of the page</param>
     /// <returns>The width and height, in points.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="pageSize"/> is not a defined value.</exception>
     [AddedVersion("0.0.2")]
     [Description("Returns the width and height of a page size, in points.")]
-    public static (double Width, double Height) ToDimensions(this PdfPageSize pageSize)
+    public static (double Width, double Height) ToDimensions(this PdfPageSize pageSize, PageOrientation orientation = PageOrientation.Portrait)
     {
-        return pageSize switch
+        var dimensions =  pageSize switch
         {
             PdfPageSize.A0 => (2383.94, 3370.39),
             PdfPageSize.A1 => (1683.78, 2383.94),
@@ -43,6 +44,9 @@ public static class PdfPageSizeExtensions
 
             _ => throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, null)
         };
+        return orientation == PageOrientation.Portrait
+            ? dimensions
+            : (dimensions.Item2, dimensions.Item1);
     }
 
     /// <summary>
@@ -52,10 +56,11 @@ public static class PdfPageSizeExtensions
     /// <remarks>The returned string specifies the lower-left and upper-right corners of the media box in a
     /// coordinate system where the origin is at the lower-left corner of the page.</remarks>
     /// <param name="pageSize">The page size to convert.</param>
+    /// <param name="orientation">The layout of the page</param>
     /// <returns>A string representing the media box dimensions in the format "[0 0 width height]".</returns>
-    internal static string ToMediaBoxString(this PdfPageSize pageSize)
+    internal static string ToMediaBoxString(this PdfPageSize pageSize, PageOrientation orientation)
     {
-        var (width, height) = pageSize.ToDimensions();
+        var (width, height) = pageSize.ToDimensions(orientation);
         return $"[0 0 {width.ToString(CultureInfo.InvariantCulture)} {height.ToString(CultureInfo.InvariantCulture)}]";
     }
 }

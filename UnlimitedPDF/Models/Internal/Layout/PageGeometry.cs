@@ -45,7 +45,7 @@ internal sealed record PageGeometry(
     /// <returns>The geometry.</returns>
     public static PageGeometry Create(PdfPageSize size, EffectiveSettings settings)
     {
-        var (width, height) = size.ToDimensions();
+        var (width, height) = size.ToDimensions(settings.Orientation);
         double headerTop = height - settings.MarginTop;
         double headerHeight = settings.HeaderHidden ? 0 : settings.HeaderHeight;
         double footerHeight = settings.FooterHidden ? 0 : settings.FooterHeight;
