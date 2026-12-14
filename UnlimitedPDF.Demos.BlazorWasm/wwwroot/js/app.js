@@ -295,6 +295,17 @@ function safeHref(element, value) {
     }
 }
 
+// A reference to anything but an element of the drawing (url(...) in a paint, clip, or mask) is dropped, so the page
+// can't load from anywhere. A backslash is refused outright: CSS escapes such as \75 rl( spell url( in a value the
+// browser reads as CSS. Ids keep to the renderer's letters, digits, hyphens, and underscores.
+export function keepsAttribute(element, name, value) {
+    return svgAttributes.has(name) && (name !== "href" || safeHref(element, value))
+        && !value.includes("\\")
+        && !/^\s*(javascript|data):/i.test(element.localName === "image" ? "" : value)
+        && (!/url\s*\(/i.test(value) || /^url\(#[A-Za-z0-9_-]+\)$/.test(value))
+        && (name !== "id" || /^[A-Za-z0-9_-]+$/.test(value));
+}
+
 function cleanSvg(text) {
     const parsed = new DOMParser().parseFromString(text, "image/svg+xml");
     const root = parsed.documentElement;
@@ -307,14 +318,7 @@ function cleanSvg(text) {
             continue;
         }
         for (const attribute of [...element.attributes]) {
-            // A reference to anything but an element of the drawing (url(...) in a paint or clip) is dropped, so the
-            // page can't load from anywhere; ids keep to the renderer's letters, digits, hyphens, and underscores.
-            const value = attribute.value;
-            const ok = svgAttributes.has(attribute.name) && (attribute.name !== "href" || safeHref(element, value))
-                && !/^\s*(javascript|data):/i.test(element.localName === "image" ? "" : value)
-                && (!/url\s*\(/i.test(value) || /^url\(#[A-Za-z0-9_-]+\)$/.test(value))
-                && (attribute.name !== "id" || /^[A-Za-z0-9_-]+$/.test(value));
-            if (!ok) {
+            if (!keepsAttribute(element, attribute.name, attribute.value)) {
                 element.removeAttribute(attribute.name);
             }
         }

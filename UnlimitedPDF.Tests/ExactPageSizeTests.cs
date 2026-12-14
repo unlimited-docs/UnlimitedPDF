@@ -125,6 +125,43 @@ public class ExactPageSizeTests
     }
 
     [Fact]
+    public void Body_flow_that_continues_from_an_exact_page_keeps_its_size_on_every_page()
+    {
+        // The guide and readme say flow continuation pages keep the root page's size (AC-26; review S-08).
+        var document = new PdfDocument();
+        document.AddPage(360, 504);
+        for (int i = 0; i < 120; i++) document.Body.AddText("line " + i.ToString(CultureInfo.InvariantCulture));
+
+        var pages = PdfPageReader.Save(document);
+
+        Assert.True(pages.Count > 1, "the flow continues onto more pages");
+        Assert.All(pages, p => Assert.Equal("[0 0 360 504]", p.MediaBox));
+        Assert.All(pages, p => Assert.All(p.LayoutTexts(), t => Assert.True(t.Baseline > 0 && t.Baseline < 504 && t.X < 360, $"{t.Text} at {t.X}, {t.Baseline}")));
+        var drawn = pages.SelectMany(p => p.LayoutTexts()).Select(t => t.Text).ToList();
+        Assert.Equal(Enumerable.Range(0, 120).Select(i => "line " + i.ToString(CultureInfo.InvariantCulture)), drawn);
+    }
+
+    [Fact]
+    public void Odd_and_even_page_settings_apply_to_exact_pages()
+    {
+        // Page settings choose pages by position whatever their size (AC-26; review S-08).
+        var document = new PdfDocument();
+        document.Header.Height = 30;
+        document.Header.AddText("H", 0, 0);
+        document.AddPageSettings(PdfPageTarget.Even).Header.IsHidden = true;
+        document.AddPage(360, 504);
+        document.AddPage(504, 360);
+        document.AddPage(200, 300);
+
+        var pages = PdfPageReader.Save(document);
+
+        Assert.Equal(new[] { "[0 0 360 504]", "[0 0 504 360]", "[0 0 200 300]" }, pages.Select(p => p.MediaBox));
+        Assert.True(pages[0].LayoutTexts().Single(t => t.Text == "H").Baseline is > 504 - 30 and < 504);
+        Assert.DoesNotContain(pages[1].LayoutTexts(), t => t.Text == "H");
+        Assert.True(pages[2].LayoutTexts().Single(t => t.Text == "H").Baseline is > 300 - 30 and < 300);
+    }
+
+    [Fact]
     public void Remaining_height_reads_the_exact_page_size()
     {
         var document = new PdfDocument();

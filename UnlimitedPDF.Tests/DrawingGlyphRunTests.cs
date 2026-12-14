@@ -111,6 +111,30 @@ public class DrawingGlyphRunTests
     }
 
     [Fact]
+    public void A_glyph_run_turns_with_the_path_and_picture_drawn_under_the_same_rotation()
+    {
+        // A text frame rotated 30 degrees around its centre (AC-05; review S-09): the rectangle, the picture and the
+        // glyph run are each written under the one rotation matrix, and the run still reads back as its text.
+        var (font, g) = Font("AV");
+        var run = new PdfGlyphRun(new[] { g['A'], g['V'] }, new[] { 6.0, 6.0 }, "AV", new[] { 0, 1 });
+        var rotation = PdfMatrix.CreateRotation(30, 150, 400);
+        string cm = string.Join(" ", new[] { rotation.A, rotation.B, rotation.C, rotation.D, rotation.E, rotation.F }.Select(UnlimitedPDF.Models.Internal.PdfNumber.Format)) + " cm\n";
+
+        var (content, text) = Draw(d =>
+        {
+            d.Rotate(30, 150, 400);
+            d.Fill(new PdfPath().AddRectangle(100, 380, 100, 40), PdfColor.Black);
+            d.DrawImage(PdfImage.FromFile(Fixtures.Jpeg("rgb-baseline.jpg")), 100, 380, 20, 20);
+            d.DrawGlyphs(font, 10, run, 130, 396, PdfColor.White);
+        });
+
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(content, System.Text.RegularExpressions.Regex.Escape("q\n" + cm)).Count);
+        int glyphs = content.IndexOf("BT /E1 10 Tf 1 0 0 1 130 396 Tm", StringComparison.Ordinal);
+        Assert.True(glyphs > content.LastIndexOf("q\n" + cm, StringComparison.Ordinal), "the run is drawn inside the rotation");
+        Assert.Equal("AV", text);
+    }
+
+    [Fact]
     public void A_glyph_drawn_first_without_text_of_its_own_can_be_mapped_later()
     {
         // Glyph 0 comes last in its cluster, with no text of its own; that must not fix its meaning as empty, which

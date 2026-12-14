@@ -83,7 +83,7 @@ public class FontsAndLanguagesPageTests
         Assert.Contains("href=\"@FontSlots.FreeFontLink(Script)\" target=\"_blank\" rel=\"noopener noreferrer\"", slot, StringComparison.Ordinal);
         Assert.Contains(">Get a free one ", slot, StringComparison.Ordinal);
         Assert.Contains("I have the right to embed this font", slot, StringComparison.Ordinal);
-        Assert.Contains("accept=\".ttf,.otf,font/ttf,font/otf\"", slot, StringComparison.Ordinal);
+        Assert.Contains("accept=\".ttf,.otf,.ttc,.otc,font/ttf,font/otf,font/collection\"", slot, StringComparison.Ordinal);
     }
 
     [Fact]

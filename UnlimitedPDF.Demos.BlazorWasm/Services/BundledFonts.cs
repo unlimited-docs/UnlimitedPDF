@@ -12,8 +12,9 @@ public sealed record BundledFont(FontScript Script, string Name, string FileName
 
 /// <summary>
 /// The free fonts the Fonts and languages demo puts in every slot when the page opens, so no shown invoice draws "?"
-/// (CR-001, D-030; WR-039; QF-26112401). They are downloaded from the site itself, only by that page. One file, Noto
-/// Sans, fills the Latin, Greek, and Cyrillic slots, so all Latin text, including French and English, is drawn with it.
+/// (CR-001, D-030; WR-039; QF-26112401). They are downloaded from the site itself, only by that page and by the Drawing
+/// page, which draws its glyph run with Noto Sans (26120601 T-13). One file, Noto Sans, fills the Latin, Greek, and
+/// Cyrillic slots, so all Latin text, including French and English, is drawn with it.
 /// The files and their license are in <c>wwwroot/fonts</c> (PR-011 exception, FD-016).
 /// </summary>
 public static class BundledFonts

@@ -69,7 +69,7 @@ public class PageRendererSizeTests
         var script = DemosFile("wwwroot/js/app.js");
 
         Assert.Contains("(!/url\\s*\\(/i.test(value) || /^url\\(#[A-Za-z0-9_-]+\\)$/.test(value))", script, StringComparison.Ordinal);
-        Assert.Contains("(attribute.name !== \"id\" || /^[A-Za-z0-9_-]+$/.test(value))", script, StringComparison.Ordinal);
+        Assert.Contains("(name !== \"id\" || /^[A-Za-z0-9_-]+$/.test(value))", script, StringComparison.Ordinal);
     }
 
     #endregion

@@ -304,6 +304,20 @@ public class DemoUsabilityTests
         Assert.Contains(".scenario-list a:focus-visible { outline-offset: -2px; }", Read("wwwroot/css/app.css"), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Page_drawings_refuse_attribute_values_that_could_spell_a_url_in_css_escapes()
+    {
+        // fill="\75 rl(https://...)" reads as url(...) to the browser, past the url( check (review SEC-02, A05). Every
+        // attribute goes through the one check, and that check refuses a backslash before the url( rule.
+        var script = Read("wwwroot/js/app.js");
+        int check = script.IndexOf("export function keepsAttribute(element, name, value) {", StringComparison.Ordinal);
+        Assert.True(check >= 0, "The attribute check is one function.");
+        string body = script[check..script.IndexOf("\n}", check, StringComparison.Ordinal)];
+        Assert.Contains("&& !value.includes(\"\\\\\")", body, StringComparison.Ordinal);
+        Assert.True(body.IndexOf("value.includes", StringComparison.Ordinal) < body.IndexOf("url\\s*", StringComparison.Ordinal));
+        Assert.Contains("if (!keepsAttribute(element, attribute.name, attribute.value)) {", script, StringComparison.Ordinal);
+    }
+
     #endregion
 
     #region Private Methods

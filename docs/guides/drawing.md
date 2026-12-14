@@ -27,7 +27,8 @@ drawing.Fill(new PdfPath().AddRectangle(24, 24, 392, 72), new PdfLinearGradient(
     new PdfGradientStop(1, purple),
 }));
 
-// A word as a glyph run: the glyph IDs and advances a layout engine chose for "Drawn" in Noto Sans.
+// A word as a glyph run: the glyph IDs and advances a layout engine chose for "Drawn" in this
+// NotoSans-Regular.ttf file; other fonts number their glyphs differently.
 var font = PdfFont.FromFile("NotoSans-Regular.ttf");
 double[] advances = new double[] { 730, 413, 561, 786, 618 }.Select(units => units * 40 / 1000).ToArray();
 var run = new PdfGlyphRun(new[] { 39, 85, 68, 90, 81 }, advances, "Drawn", new[] { 0, 1, 2, 3, 4 });
@@ -68,7 +69,7 @@ document.Save("drawing.pdf");
 - `Translate`, `Scale`, `Rotate`, and `Transform` with a `PdfMatrix` move, size, and turn what is drawn after them. `Clip` limits later drawing to the inside of a path. `Save` and `Restore` keep both on a stack up to 28 deep, and `Restore` without a matching `Save` throws.
 - A `PdfPath` is built from `MoveTo`, `LineTo`, `CurveTo` (a cubic Bézier curve), `Close`, `AddRectangle`, and `AddEllipse`. With `PdfFillRule.EvenOdd`, a shape drawn inside another one cuts a hole. `PdfStrokeStyle` sets the width, dashes, ends (`PdfLineCap`), corners (`PdfLineJoin`), and miter limit.
 - `PdfLinearGradient` and `PdfRadialGradient` take 2 to 10 stops in ascending order, each with an offset from 0 to 1, a colour, and an opacity; a stop below opacity 1 fades the fill. The end colours continue past the ends unless `ExtendStart` or `ExtendEnd` is set to false.
-- `PdfTilingPattern` repeats a cell that you draw on its own surface, measured from the cell's bottom-left corner; glyph runs can't be drawn in a cell. `PdfImagePattern` repeats a picture at the size and offset you give. Each pattern is drawn once and stored once in the file, however often it is used.
+- `PdfTilingPattern` repeats a cell that you draw on its own surface, measured from the cell's bottom-left corner; glyph runs can't be drawn in a cell. `PdfImagePattern` repeats a picture at the size and offset you give. Each pattern is drawn once and stored once in the file for each transform it is used under, however often it is used.
 - `DrawImage` draws any `PdfImage` upright in a box, on either origin: JPEG, PNG, or raw pixels from `PdfImage.FromPixels`, which takes four bytes per pixel (red, green, blue, and alpha) from the top-left corner. A picture is stored once in the file, however often it is drawn.
 - `DrawGlyphs` draws the glyphs a layout engine has chosen, at its advances and offsets in points, in one colour, with any font loaded with `PdfFont`. The file embeds only the glyphs used, and copy and search return the run's text. A glyph ID that isn't in the font throws.
 - `Title`, `Author`, `Subject`, `Keywords`, `Creator`, `CreationDate`, `ModificationDate`, and `Language` set the file's properties; viewers show the title in place of the file name. `Language` takes a language tag such as `en-US`, `hi`, or `ar-EG` and throws `ArgumentException` for anything else. In a document that adds pages from an existing PDF, each property you set replaces that file's value, and the file's XMP metadata is left out so the two can't disagree.

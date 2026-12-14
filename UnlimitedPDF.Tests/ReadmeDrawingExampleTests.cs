@@ -54,7 +54,8 @@ public sealed class ReadmeDrawingExampleTests : IDisposable
             new PdfGradientStop(1, purple),
         }));
 
-        // A word as a glyph run: the glyph IDs and advances a layout engine chose for "Drawn" in Noto Sans.
+        // A word as a glyph run: the glyph IDs and advances a layout engine chose for "Drawn" in this
+        // NotoSans-Regular.ttf file; other fonts number their glyphs differently.
         var font = PdfFont.FromFile(At("NotoSans-Regular.ttf"));
         double[] advances = new double[] { 730, 413, 561, 786, 618 }.Select(units => units * 40 / 1000).ToArray();
         var run = new PdfGlyphRun(new[] { 39, 85, 68, 90, 81 }, advances, "Drawn", new[] { 0, 1, 2, 3, 4 });
