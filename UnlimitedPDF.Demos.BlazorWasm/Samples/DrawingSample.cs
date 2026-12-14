@@ -34,7 +34,8 @@ public static class DrawingSample
         drawing.Fill(new PdfPath().AddRectangle(24, 24, width - 48, 72),
             new PdfLinearGradient(24, 0, width - 24, 0, new[] { new PdfGradientStop(0, start), new PdfGradientStop(1, end) }));
 
-        // A word drawn as a glyph run: the glyph ids and advances (in font units) a text shaper gives for Noto Sans.
+        // A word drawn as a glyph run: the glyph ids and advances (in font units) a text shaper gives for Noto Sans;
+        // other fonts number their glyphs differently.
         double size = 40;
         int[] glyphIds = { 39, 85, 68, 90, 81 }; // D r a w n
         double[] advances = new[] { 730, 413, 561, 786, 618 }.Select(units => units * size / 1000).ToArray();

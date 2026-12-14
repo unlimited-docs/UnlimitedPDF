@@ -42,7 +42,7 @@ public static class Program
             new PdfLinearGradient(24, 0, width - 24, 0, stops));
 
         // A word drawn as a glyph run: the glyph ids and advances (in font units) a text
-        // shaper gives for Noto Sans.
+        // shaper gives for Noto Sans; other fonts number their glyphs differently.
         double size = 40;
         int[] glyphIds = { 39, 85, 68, 90, 81 }; // D r a w n
         double[] advances = new[] { 730, 413, 561, 786, 618 }
