@@ -83,7 +83,7 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
         double e = centerX - cos * centerX + sin * centerY;
         double f = centerY - sin * centerX - cos * centerY;
         if (!double.IsFinite(e) || !double.IsFinite(f))
-            throw new ArgumentOutOfRangeException(nameof(centerX), "Around this centre, the rotation moves points past what a number holds.");
+            throw new ArgumentOutOfRangeException(double.IsFinite(e) ? nameof(centerY) : nameof(centerX), "Around this centre, the rotation moves points past what a number holds.");
         return new PdfMatrix(cos, sin, -sin, cos, e, f);
     }
 

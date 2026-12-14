@@ -16,10 +16,10 @@ public abstract class PdfPattern
     /// </summary>
     internal const int MaxDepth = 8;
 
-    // The patterns whose cells this thread is drawing now. Kept per thread, so one pattern can be first used on two
-    // threads at once; each draws the same cell and the first to finish is kept.
-    [ThreadStatic]
-    private static HashSet<PdfPattern>? _drawingHere;
+    // The patterns whose cells are being drawn in this flow of calls, innermost first. It follows the calls into a
+    // task a cell starts, so a cell that fills with its own pattern on another thread is still refused, while two
+    // independent threads can first use one pattern at once: each draws the same cell and the first to finish is kept.
+    private static readonly AsyncLocal<Chain?> _drawingHere = new();
 
     // The drawn cell with its depth, published together once drawn.
     private Drawn? _drawn;
@@ -50,12 +50,15 @@ public abstract class PdfPattern
     internal PatternCell Cell()
     {
         if (Volatile.Read(ref _drawn) is { } known) return known.Cell;
-        var drawing = _drawingHere ??= new HashSet<PdfPattern>();
-        if (drawing.Contains(this)) throw new InvalidOperationException("A pattern cannot be used inside its own cell.");
+        var outer = _drawingHere.Value;
+        for (var link = outer; link is not null; link = link.Outer)
+        {
+            if (ReferenceEquals(link.Pattern, this)) throw new InvalidOperationException("A pattern cannot be used inside its own cell.");
+        }
         // Checked before drawing, so a deep chain stops here rather than exhausting the stack.
-        if (drawing.Count >= MaxDepth) throw TooDeep();
+        if ((outer?.Count ?? 0) >= MaxDepth) throw TooDeep();
 
-        drawing.Add(this);
+        _drawingHere.Value = new Chain(this, outer, (outer?.Count ?? 0) + 1);
         try
         {
             var commands = new List<DrawingCommand>();
@@ -68,7 +71,7 @@ public abstract class PdfPattern
         }
         finally
         {
-            drawing.Remove(this);
+            _drawingHere.Value = outer;
         }
         return _drawn!.Cell;
     }
@@ -134,6 +137,11 @@ public abstract class PdfPattern
     #endregion
 
     #region Nested Types
+
+    /// <summary>
+    /// A pattern whose cell is being drawn, the one drawing it, and how many are being drawn in all.
+    /// </summary>
+    private sealed record Chain(PdfPattern Pattern, Chain? Outer, int Count);
 
     /// <summary>
     /// A drawn cell and how many patterns deep it reaches.

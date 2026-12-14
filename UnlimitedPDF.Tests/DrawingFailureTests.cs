@@ -72,6 +72,7 @@ public class DrawingFailureTests
         var drawing = document.AddPage().GetDrawing(PdfDrawingOrigin.TopLeft);
         Assert.Equal("centerX", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.Rotate(180, 1e308, 1e308)).ParamName);
         Assert.Equal("centerX", Assert.Throws<ArgumentOutOfRangeException>(() => PdfMatrix.CreateRotation(180, 1e308, 1e308)).ParamName);
+        Assert.Equal("centerY", Assert.Throws<ArgumentOutOfRangeException>(() => PdfMatrix.CreateRotation(180, 0, 1e308)).ParamName);
 
         var picture = PdfImage.FromFile(Fixtures.Jpeg("rgb-baseline.jpg"));
         var tiles = new PdfImagePattern(picture, 1, 1e308, 0, 1e308);

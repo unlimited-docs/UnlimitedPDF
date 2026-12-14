@@ -142,6 +142,39 @@ public class DrawingPatternTests
         Assert.Equal(2, outer.Cell() is not null ? outer.Depth : 0);
     }
 
+    [Fact]
+    public void A_cell_that_fills_with_its_own_pattern_on_another_thread_is_refused()
+    {
+        // The chain of cells being drawn follows the call into the task, so the self-use is caught there too rather
+        // than starting a new thread at every level (review fix check of L2-02).
+        // Each level runs on a new thread; without the check the levels would go on, so they stop after 20.
+        int levels = 0;
+        PdfTilingPattern? self = null;
+        self = new PdfTilingPattern(4, 4, cell =>
+        {
+            if (Interlocked.Increment(ref levels) > 20) return;
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo? failure = null;
+            var other = new Thread(() =>
+            {
+                try
+                {
+                    cell.Fill(new PdfPath().AddRectangle(0, 0, 2, 2), self!);
+                }
+                catch (Exception exception)
+                {
+                    failure = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+                }
+            });
+            other.Start();
+            other.Join();
+            failure?.Throw();
+        });
+
+        var drawing = new PdfDocument().AddPage().Drawing;
+        Assert.Contains("inside its own cell", Assert.Throws<InvalidOperationException>(() => drawing.Fill(Square(), self)).Message);
+        Assert.Equal(1, levels);
+    }
+
     [Theory]
     [InlineData(9)]
     [InlineData(1000)]
