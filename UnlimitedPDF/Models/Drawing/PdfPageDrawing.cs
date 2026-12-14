@@ -18,7 +18,7 @@ public sealed class PdfPageDrawing
 
     private readonly List<DrawingClip> _clips = new();
     private readonly double _pageHeight;
-    private readonly PdfPage _page;
+    private readonly Action<DrawingCommand> _add;
     private readonly Stack<(PdfMatrix Matrix, int ClipCount)> _saved = new();
     private PdfMatrix _matrix;
 
@@ -27,11 +27,20 @@ public sealed class PdfPageDrawing
     #region Constructors and Finalizers
 
     internal PdfPageDrawing(PdfPage page, PdfDrawingOrigin origin, double pageHeight)
+        : this(page.AddDrawingCommand, origin, pageHeight, isCell: false)
+    {
+    }
+
+    /// <summary>
+    /// Creates a surface that hands each call to <paramref name="add"/>: a page's, or a pattern cell's.
+    /// </summary>
+    internal PdfPageDrawing(Action<DrawingCommand> add, PdfDrawingOrigin origin, double pageHeight, bool isCell)
     {
         if (!Enum.IsDefined(typeof(PdfDrawingOrigin), origin))
             throw new ArgumentOutOfRangeException(nameof(origin), origin, "The origin is not a defined value.");
 
-        _page = page;
+        _add = add;
+        IsCell = isCell;
         _pageHeight = pageHeight;
         Origin = origin;
         _matrix = BaseMatrix;
@@ -165,6 +174,38 @@ public sealed class PdfPageDrawing
             DrawingSyntax.AppendPath(sb, segments);
             sb.Append(rule == PdfFillRule.EvenOdd ? "W* n\n" : "W n\n");
             sb.Append(context.Resources.Name(colors)).Append(" sh\n"); // sh = paint the shading over the clip
+        });
+    }
+
+    /// <summary>
+    /// Fills <paramref name="path"/> with a pattern: a tiled cell (<see cref="PdfTilingPattern"/>) or a tiled picture
+    /// (<see cref="PdfImagePattern"/>), placed in this surface's coordinates under the transform in force. The
+    /// pattern's cell is drawn once, when the pattern is first used.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <param name="pattern">The pattern.</param>
+    /// <param name="rule">How overlapping subpaths decide what is inside.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> or <paramref name="pattern"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="rule"/> is not a defined value.</exception>
+    /// <exception cref="InvalidOperationException">The pattern is used inside its own cell.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Fills a path with a tiled cell or a tiled picture.")]
+    public void Fill(PdfPath path, PdfPattern pattern, PdfFillRule rule = PdfFillRule.NonZero)
+    {
+        var segments = Segments(path);
+        if (pattern is null) throw new ArgumentNullException(nameof(pattern));
+        EnsureRule(rule);
+
+        var cell = pattern.Cell();
+        var resource = new PatternResource(cell, pattern.Width, pattern.Height, pattern.Placement(Origin).Then(_matrix));
+
+        Record((sb, context) =>
+        {
+            // cs and scn = fill with the named pattern
+            sb.Append("/Pattern cs ").Append(context.Resources.Name(resource)).Append(" scn\n");
+            DrawingSyntax.AppendPath(sb, segments);
+            sb.Append(rule == PdfFillRule.EvenOdd ? "f*\n" : "f\n");
         });
     }
 
@@ -353,7 +394,7 @@ public sealed class PdfPageDrawing
     /// </summary>
     /// <param name="body">Writes the command's own operators.</param>
     internal void Record(Action<StringBuilder, DrawingContext> body) =>
-        _page.AddDrawingCommand(new DrawingCommand(_clips.ToArray(), _matrix, body));
+        _add(new DrawingCommand(_clips.ToArray(), _matrix, body));
 
     /// <summary>
     /// Returns the segments of a path that may be drawn, or throws.
@@ -401,6 +442,11 @@ public sealed class PdfPageDrawing
     [AddedVersion("1.3.0")]
     [Description("Gets how deep the save stack is now.")]
     public int SaveDepth => _saved.Count;
+
+    /// <summary>
+    /// Gets whether this surface draws a pattern's cell rather than a page.
+    /// </summary>
+    internal bool IsCell { get; }
 
     /// <summary>
     /// Gets the matrix from this surface's origin to the page's bottom-left origin.

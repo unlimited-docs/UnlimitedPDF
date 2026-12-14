@@ -1,0 +1,177 @@
+using System.Text.RegularExpressions;
+using UnlimitedPDF;
+
+namespace UnlimitedPDF.Tests;
+
+/// <summary>
+/// Tiling patterns and tiled pictures on the drawing surface (AC-08).
+/// </summary>
+public class DrawingPatternTests
+{
+    #region Methods
+
+    #region Public Methods
+
+    [Fact]
+    public void A_diagonal_hatch_cell_is_written_as_a_tiling_pattern()
+    {
+        var hatch = new PdfTilingPattern(10, 10, cell => cell.Stroke(new PdfPath().MoveTo(0, 0).LineTo(10, 10), PdfColor.Black, new PdfStrokeStyle { Width = 1 }));
+
+        var (file, content) = Draw(d => d.Fill(Square(), hatch));
+
+        Assert.Contains("q\n/Pattern cs /P1 scn\n10 10 m\n", content);
+        Assert.Contains("h\nf\nQ", content);
+        Assert.Matches(@"<< /Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox \[0 0 10 10\] /XStep 10 /YStep 10 /Matrix \[1 0 0 1 0 0\] /Resources << >> /Length \d+ >>", file);
+        Assert.Contains("stream\nq\n0 0 0 RG\n1 w 0 J 0 j 10 M\n0 0 m\n10 10 l\nS\nQ\n", file);
+        Assert.Matches(@"/Pattern << /P1 \d+ 0 R >>", file);
+    }
+
+    [Fact]
+    public void A_tiled_picture_has_its_size_and_offset()
+    {
+        var image = PdfImage.FromPixels(new byte[] { 255, 0, 0, 255 }, 1, 1);
+        var tiles = new PdfImagePattern(image, 24, 12, offsetX: 5, offsetY: 7);
+
+        var (file, _) = Draw(d => d.Fill(Square(), tiles));
+
+        Assert.Matches(@"/BBox \[0 0 24 12\] /XStep 24 /YStep 12 /Matrix \[1 0 0 1 5 7\] /Resources << /XObject << /Im1 \d+ 0 R >> >>", file);
+        Assert.Contains("stream\nq\n24 0 0 12 0 0 cm\n/Im1 Do\nQ\n", file);
+        Assert.Equal(24, tiles.Width);
+        Assert.Same(image, tiles.Image);
+    }
+
+    [Fact]
+    public void A_pattern_under_rotation_takes_the_transform_in_its_matrix()
+    {
+        var hatch = Hatch();
+
+        var (file, _) = Draw(d =>
+        {
+            d.Rotate(90);
+            d.Fill(Square(), hatch);
+        });
+
+        Assert.Contains("/Matrix [0 1 -1 0 0 0]", file);
+    }
+
+    [Fact]
+    public void A_top_left_pattern_puts_the_cell_top_left_at_the_origin_and_upright()
+    {
+        var document = new PdfDocument { CompressStreams = false };
+        document.AddPage(200, 300).GetDrawing(PdfDrawingOrigin.TopLeft).Fill(Square(), new PdfTilingPattern(10, 20, cell => cell.Fill(new PdfPath().AddRectangle(0, 0, 5, 5), PdfColor.Black)));
+
+        string file = Encoding.Latin1.GetString(PdfPageReader.SaveBytes(document));
+
+        // Cell flip [1 0 0 -1 0 20], then the page flip [1 0 0 -1 0 300]: upright, cell top at y = 300.
+        Assert.Contains("/Matrix [1 0 0 1 0 280]", file);
+    }
+
+    [Fact]
+    public void A_pattern_used_inside_its_own_cell_is_refused()
+    {
+        PdfTilingPattern? pattern = null;
+        pattern = new PdfTilingPattern(10, 10, cell => cell.Fill(Square(), pattern!));
+        var document = new PdfDocument();
+
+        Assert.Throws<InvalidOperationException>(() => document.AddPage().Drawing.Fill(Square(), pattern));
+    }
+
+    [Fact]
+    public void Patterns_used_inside_each_other_are_refused()
+    {
+        PdfTilingPattern? second = null;
+        var first = new PdfTilingPattern(10, 10, cell => cell.Fill(Square(), second!));
+        second = new PdfTilingPattern(10, 10, cell => cell.Fill(Square(), first));
+        var document = new PdfDocument();
+
+        Assert.Throws<InvalidOperationException>(() => document.AddPage().Drawing.Fill(Square(), first));
+    }
+
+    [Fact]
+    public void A_pattern_may_use_another_pattern_in_its_cell()
+    {
+        var inner = Hatch();
+        var outer = new PdfTilingPattern(20, 20, cell => cell.Fill(new PdfPath().AddRectangle(0, 0, 10, 10), inner));
+
+        var (file, _) = Draw(d => d.Fill(Square(), outer));
+
+        Assert.Equal(2, Regex.Matches(file, "/PatternType 1").Count);
+        Assert.Matches(@"/Resources << /Pattern << /P1 \d+ 0 R >> >>", file);
+    }
+
+    [Fact]
+    public void The_cell_is_drawn_once_and_shared_by_every_fill()
+    {
+        int drawn = 0;
+        var pattern = new PdfTilingPattern(10, 10, cell =>
+        {
+            drawn++;
+            cell.Fill(new PdfPath().AddRectangle(0, 0, 5, 5), PdfColor.Black);
+        });
+        var document = new PdfDocument { CompressStreams = false };
+        document.AddPage().Drawing.Fill(Square(), pattern);
+        document.AddPage().Drawing.Fill(Square(), pattern);
+
+        string file = Encoding.Latin1.GetString(PdfPageReader.SaveBytes(document));
+
+        Assert.Equal(1, drawn);
+        Assert.Single(Regex.Matches(file, "/PatternType 1"));
+    }
+
+    [Fact]
+    public void Opacity_inside_a_cell_is_a_resource_of_the_cell()
+    {
+        var pattern = new PdfTilingPattern(10, 10, cell => cell.Fill(new PdfPath().AddRectangle(0, 0, 5, 5), PdfColor.Black, opacity: 0.5));
+
+        var (file, _) = Draw(d => d.Fill(Square(), pattern));
+
+        Assert.Matches(@"/Resources << /ExtGState << /GS1 \d+ 0 R >> >>", file);
+        Assert.Contains("stream\nq\n/GS1 gs\n", file);
+    }
+
+    [Fact]
+    public void The_pattern_stream_follows_stream_compression()
+    {
+        var document = new PdfDocument();
+        document.AddPage().Drawing.Fill(Square(), Hatch());
+
+        string file = Encoding.Latin1.GetString(PdfPageReader.SaveBytes(document));
+
+        Assert.Matches(@"/PatternType 1 [^\n]*/Filter /FlateDecode >>", file);
+    }
+
+    [Fact]
+    public void Invalid_pattern_values_are_refused()
+    {
+        var image = PdfImage.FromPixels(new byte[] { 0, 0, 0, 255 }, 1, 1);
+
+        Assert.Equal("width", Assert.Throws<ArgumentOutOfRangeException>(() => new PdfTilingPattern(0, 1, _ => { })).ParamName);
+        Assert.Equal("height", Assert.Throws<ArgumentOutOfRangeException>(() => new PdfTilingPattern(1, double.NaN, _ => { })).ParamName);
+        Assert.Equal("drawCell", Assert.Throws<ArgumentNullException>(() => new PdfTilingPattern(1, 1, null!)).ParamName);
+        Assert.Equal("image", Assert.Throws<ArgumentNullException>(() => new PdfImagePattern(null!, 1, 1)).ParamName);
+        Assert.Equal("offsetX", Assert.Throws<ArgumentOutOfRangeException>(() => new PdfImagePattern(image, 1, 1, double.PositiveInfinity)).ParamName);
+        var document = new PdfDocument();
+        Assert.Equal("pattern", Assert.Throws<ArgumentNullException>(() => document.AddPage().Drawing.Fill(Square(), (PdfPattern)null!)).ParamName);
+    }
+
+    #endregion
+
+    #region Private Methods
+
+    private static (string File, string Content) Draw(Action<PdfPageDrawing> draw)
+    {
+        var document = new PdfDocument { CompressStreams = false };
+        draw(document.AddPage().Drawing);
+        byte[] bytes = PdfPageReader.SaveBytes(document);
+        return (Encoding.Latin1.GetString(bytes).Replace("\r\n", "\n"), PdfPageReader.Read(bytes)[0].Content);
+    }
+
+    private static PdfTilingPattern Hatch() =>
+        new(10, 10, cell => cell.Stroke(new PdfPath().MoveTo(0, 0).LineTo(10, 10), PdfColor.Black));
+
+    private static PdfPath Square() => new PdfPath().AddRectangle(10, 10, 50, 50);
+
+    #endregion
+
+    #endregion
+}

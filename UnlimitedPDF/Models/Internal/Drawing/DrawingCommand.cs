@@ -13,7 +13,7 @@ internal sealed record DrawingClip(string PagePath, PdfFillRule Rule);
 /// <param name="Sink">The page's sink, which records fonts and glyphs.</param>
 /// <param name="ImageName">Returns the resource name of an image.</param>
 /// <param name="Resources">The drawing resources of this content.</param>
-internal sealed record DrawingContext(PageDrawSink Sink, Func<PdfImageData, string> ImageName, DrawingResources Resources);
+internal sealed record DrawingContext(PageDrawSink? Sink, Func<PdfImageData, string> ImageName, DrawingResources Resources);
 
 /// <summary>
 /// One call of a page's drawing surface, a page element drawn in call order with the page's other elements (WR-015).
