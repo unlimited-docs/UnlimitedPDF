@@ -404,6 +404,18 @@ public class PdfDocument
         root.Chain.Add(entry);
     }
 
+    private PdfPage AddPage(PageDimensions size)
+    {
+        var entry = CreatePageEntry(size, pageNumber: _pageEntries.Count + 1, continuationIndex: 0);
+        entry.FlowStart = Body.Items.Count;
+
+        // Update the /Kids array in the /Pages object to include the new page.
+        _pages.Kids.Add(new PdfIndirectReference(objectNumber: entry.PageObject.ObjectNumber));
+        _pageEntries.Add(entry);
+
+        return entry.Builder!;
+    }
+
     private PdfPageSettings AddRule(PdfPageSettings rule)
     {
         _rules.Add(rule);
@@ -482,76 +494,6 @@ public class PdfDocument
             what));
     }
 
-    // Writes /Info for this save: the copied entries with each property the caller set in place of the copied one
-    // (A-03). With no property set, the copied dictionary is written as it was copied and a document without a
-    // metadata source gets no /Info, as before. Returns whether the caller set any property.
-    private bool WriteInfo()
-    {
-        var own = new List<(string Key, PdfReadValue Value)>();
-        void Add(string key, string? text)
-        {
-            if (text is not null) own.Add((key, new PdfReadString(InfoText(text))));
-        }
-        Add("Title", Title);
-        Add("Author", Author);
-        Add("Subject", Subject);
-        Add("Keywords", Keywords);
-        Add("Creator", Creator);
-        if (CreationDate is { } created) own.Add(("CreationDate", new PdfReadString(Encoding.ASCII.GetBytes(InfoDate(created)))));
-        if (ModificationDate is { } modified) own.Add(("ModDate", new PdfReadString(Encoding.ASCII.GetBytes(InfoDate(modified)))));
-
-        if (own.Count == 0)
-        {
-            // An object an earlier save wrote keeps its number; with nothing to say it is left out of the trailer.
-            if (_infoObject is not null) _infoObject.Body = _copiedInfoBody ?? Encoding.ASCII.GetBytes("<< >>");
-            _infoListed = _copiedInfoBody is not null;
-            return false;
-        }
-
-        var keys = new HashSet<string>(own.Select(entry => entry.Key), StringComparer.Ordinal);
-        var entries = (_copiedInfo ?? new List<(string Key, PdfReadValue Value)>()).Where(entry => !keys.Contains(entry.Key)).Concat(own).ToList();
-        var sb = new StringBuilder();
-        PdfValueWriter.AppendDictionary(sb, entries, _ => null);
-        byte[] body = Encoding.ASCII.GetBytes(sb.ToString());
-        if (_infoObject is null) _infoObject = AddRawObject(body);
-        else _infoObject.Body = body;
-        _infoListed = true;
-        return true;
-    }
-
-    // A BCP 47 tag in its general form: a primary language of 2 to 8 letters, then subtags of 1 to 8 letters or
-    // digits, joined by hyphens, at most 64 characters (the form, not the registry, is checked).
-    private static bool IsLanguageTag(string value)
-    {
-        if (value.Length == 0 || value.Length > 64) return false;
-        var subtags = value.Split('-');
-        if (subtags[0].Length is < 2 or > 8 || !subtags[0].All(IsAsciiLetter)) return false;
-        return subtags.Skip(1).All(s => s.Length is >= 1 and <= 8 && s.All(c => IsAsciiLetter(c) || c is >= '0' and <= '9'));
-    }
-
-    private static bool IsAsciiLetter(char c) => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z';
-
-    // A text string: printable ASCII as it is, anything else as UTF-16BE with a byte order mark. Both are written
-    // as hex strings, so no caller character can end the string (A05).
-    private static byte[] InfoText(string text)
-    {
-        if (text.All(c => c >= 0x20 && c < 0x7F)) return Encoding.ASCII.GetBytes(text);
-        var bytes = new byte[2 + 2 * text.Length];
-        bytes[0] = 0xFE;
-        bytes[1] = 0xFF;
-        Encoding.BigEndianUnicode.GetBytes(text, 0, text.Length, bytes, 2);
-        return bytes;
-    }
-
-    // A PDF date: D:YYYYMMDDHHmmSS and the offset from UTC as +HH'mm' or -HH'mm', or Z for UTC.
-    private static string InfoDate(DateTimeOffset date)
-    {
-        string text = "D:" + date.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
-        if (date.Offset == TimeSpan.Zero) return text + "Z";
-        var offset = date.Offset.Duration();
-        return text + (date.Offset < TimeSpan.Zero ? "-" : "+") + offset.Hours.ToString("00", CultureInfo.InvariantCulture) + "'" + offset.Minutes.ToString("00", CultureInfo.InvariantCulture) + "'";
-    }
-
     // Copies the metadata source's /Info dictionary and XMP stream once, at the first save that needs them (WR-040).
     // Only direct values of /Info are kept (an indirect one is resolved); strings are written again, escaped
     // (A05). Damage there is ignored, as for the title PdfFile reads, because the pages are complete without it.
@@ -620,16 +562,37 @@ public class PdfDocument
         _ => false,
     };
 
-    private PdfPage AddPage(PageDimensions size)
+    // A PDF date: D:YYYYMMDDHHmmSS and the offset from UTC as +HH'mm' or -HH'mm', or Z for UTC.
+    private static string InfoDate(DateTimeOffset date)
     {
-        var entry = CreatePageEntry(size, pageNumber: _pageEntries.Count + 1, continuationIndex: 0);
-        entry.FlowStart = Body.Items.Count;
+        string text = "D:" + date.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
+        if (date.Offset == TimeSpan.Zero) return text + "Z";
+        var offset = date.Offset.Duration();
+        return text + (date.Offset < TimeSpan.Zero ? "-" : "+") + offset.Hours.ToString("00", CultureInfo.InvariantCulture) + "'" + offset.Minutes.ToString("00", CultureInfo.InvariantCulture) + "'";
+    }
 
-        // Update the /Kids array in the /Pages object to include the new page.
-        _pages.Kids.Add(new PdfIndirectReference(objectNumber: entry.PageObject.ObjectNumber));
-        _pageEntries.Add(entry);
+    // A text string: printable ASCII as it is, anything else as UTF-16BE with a byte order mark. Both are written
+    // as hex strings, so no caller character can end the string (A05).
+    private static byte[] InfoText(string text)
+    {
+        if (text.All(c => c >= 0x20 && c < 0x7F)) return Encoding.ASCII.GetBytes(text);
+        var bytes = new byte[2 + 2 * text.Length];
+        bytes[0] = 0xFE;
+        bytes[1] = 0xFF;
+        Encoding.BigEndianUnicode.GetBytes(text, 0, text.Length, bytes, 2);
+        return bytes;
+    }
 
-        return entry.Builder!;
+    private static bool IsAsciiLetter(char c) => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z';
+
+    // A BCP 47 tag in its general form: a primary language of 2 to 8 letters, then subtags of 1 to 8 letters or
+    // digits, joined by hyphens, at most 64 characters (the form, not the registry, is checked).
+    private static bool IsLanguageTag(string value)
+    {
+        if (value.Length == 0 || value.Length > 64) return false;
+        var subtags = value.Split('-');
+        if (subtags[0].Length is < 2 or > 8 || !subtags[0].All(IsAsciiLetter)) return false;
+        return subtags.Skip(1).All(s => s.Length is >= 1 and <= 8 && s.All(c => IsAsciiLetter(c) || c is >= '0' and <= '9'));
     }
 
     private PageEntry CreatePageEntry(PageDimensions size, int pageNumber, int continuationIndex)
@@ -1283,6 +1246,43 @@ public class PdfDocument
     private string Trailer(int size) => _infoObject is null || !_infoListed
         ? $"<< /Root 1 0 R /Size {size} >>"
         : $"<< /Root 1 0 R /Size {size} /Info {_infoObject.ObjectNumber} 0 R >>";
+
+    // Writes /Info for this save: the copied entries with each property the caller set in place of the copied one
+    // (A-03). With no property set, the copied dictionary is written as it was copied and a document without a
+    // metadata source gets no /Info, as before. Returns whether the caller set any property.
+    private bool WriteInfo()
+    {
+        var own = new List<(string Key, PdfReadValue Value)>();
+        void Add(string key, string? text)
+        {
+            if (text is not null) own.Add((key, new PdfReadString(InfoText(text))));
+        }
+        Add("Title", Title);
+        Add("Author", Author);
+        Add("Subject", Subject);
+        Add("Keywords", Keywords);
+        Add("Creator", Creator);
+        if (CreationDate is { } created) own.Add(("CreationDate", new PdfReadString(Encoding.ASCII.GetBytes(InfoDate(created)))));
+        if (ModificationDate is { } modified) own.Add(("ModDate", new PdfReadString(Encoding.ASCII.GetBytes(InfoDate(modified)))));
+
+        if (own.Count == 0)
+        {
+            // An object an earlier save wrote keeps its number; with nothing to say it is left out of the trailer.
+            if (_infoObject is not null) _infoObject.Body = _copiedInfoBody ?? Encoding.ASCII.GetBytes("<< >>");
+            _infoListed = _copiedInfoBody is not null;
+            return false;
+        }
+
+        var keys = new HashSet<string>(own.Select(entry => entry.Key), StringComparer.Ordinal);
+        var entries = (_copiedInfo ?? new List<(string Key, PdfReadValue Value)>()).Where(entry => !keys.Contains(entry.Key)).Concat(own).ToList();
+        var sb = new StringBuilder();
+        PdfValueWriter.AppendDictionary(sb, entries, _ => null);
+        byte[] body = Encoding.ASCII.GetBytes(sb.ToString());
+        if (_infoObject is null) _infoObject = AddRawObject(body);
+        else _infoObject.Body = body;
+        _infoListed = true;
+        return true;
+    }
 
     private void WriteToStream(Stream stream)
     {
