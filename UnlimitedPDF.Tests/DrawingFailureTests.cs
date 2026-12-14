@@ -33,6 +33,22 @@ public class DrawingFailureTests
     }
 
     [Fact]
+    public void A_clip_or_picture_box_that_overflows_is_refused_at_the_call_under_the_caller_parameter()
+    {
+        var document = new PdfDocument();
+        var drawing = document.AddPage().Drawing;
+        drawing.Scale(1e300, 1e300);
+        Assert.Equal("path", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.Clip(new PdfPath().AddRectangle(0, 0, 1e10, 1e10))).ParamName);
+
+        var picture = PdfImage.FromFile(Fixtures.Jpeg("rgb-baseline.jpg"));
+        var topLeft = document.AddPage().GetDrawing(PdfDrawingOrigin.TopLeft);
+        Assert.Equal("y", Assert.Throws<ArgumentOutOfRangeException>(() => topLeft.DrawImage(picture, 0, 1e308, 10, 1e308)).ParamName);
+
+        // Nothing refused stays in the page, so the document still saves.
+        Assert.Empty(PdfStructureChecker.Check(PdfPageReader.SaveBytes(document)));
+    }
+
+    [Fact]
     public void A_resource_that_fails_to_write_leaves_no_object_behind()
     {
         var document = new PdfDocument { CompressStreams = false };

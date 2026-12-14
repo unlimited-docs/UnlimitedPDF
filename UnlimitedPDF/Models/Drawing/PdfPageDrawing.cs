@@ -63,7 +63,8 @@ public sealed class PdfPageDrawing
     /// <param name="rule">How overlapping subpaths decide what is inside.</param>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="rule"/> is not a defined value.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="rule"/> is not a defined value, or a point of
+    /// <paramref name="path"/> is not finite under the transform in force.</exception>
     [AddedVersion("1.3.0")]
     [Description("Clips everything drawn after this call to the inside of a path.")]
     public void Clip(PdfPath path, PdfFillRule rule = PdfFillRule.NonZero)
@@ -72,7 +73,14 @@ public sealed class PdfPageDrawing
         EnsureRule(rule);
 
         var sb = new StringBuilder();
-        DrawingSyntax.AppendPath(sb, segments, _matrix);
+        try
+        {
+            DrawingSyntax.AppendPath(sb, segments, _matrix);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            throw new ArgumentOutOfRangeException(nameof(path), "Under the transform in force, a point of the path is not finite.");
+        }
         _clips.Add(new DrawingClip(sb.ToString(), rule));
     }
 
@@ -138,7 +146,7 @@ public sealed class PdfPageDrawing
     /// <param name="opacity">The opacity from 0 to 1; it multiplies with the image's own transparency.</param>
     /// <exception cref="ArgumentNullException"><paramref name="image"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A coordinate is not finite, a size is not a finite number
-    /// greater than zero, or the opacity is outside 0 to 1.</exception>
+    /// greater than zero, the box's far corner is not finite, or the opacity is outside 0 to 1.</exception>
     [AddedVersion("1.3.0")]
     [Description("Draws an image in a box under the transform and clips in force.")]
     public void DrawImage(PdfImage image, double x, double y, double width, double height, double opacity = 1)
@@ -154,9 +162,9 @@ public sealed class PdfPageDrawing
         var (a, b, c, d, e, f) = PdfImageElement.OrientationMatrix(data.Orientation, width, height);
         var box = new PdfMatrix(a, b, c, d, e, f);
         // On a top-left surface y goes down, so the box is flipped back to keep the picture upright.
-        var place = Origin == PdfDrawingOrigin.TopLeft
-            ? box.Then(new PdfMatrix(1, 0, 0, -1, x, y + height))
-            : box.Then(PdfMatrix.CreateTranslation(x, y));
+        var place = Combine(box, Origin == PdfDrawingOrigin.TopLeft
+            ? new PdfMatrix(1, 0, 0, -1, x, Corner(y + height, nameof(y)))
+            : PdfMatrix.CreateTranslation(x, y), nameof(y));
         var state = GraphicsStateResource.For(opacity, 1);
 
         Record((sb, sink) =>
@@ -441,6 +449,13 @@ public sealed class PdfPageDrawing
         {
             throw new ArgumentOutOfRangeException(paramName, "Combined with the transform in force, the value gives a transform that is not finite.");
         }
+    }
+
+    // Returns a corner coordinate made from finite values, naming the caller's parameter when it is not finite.
+    private static double Corner(double value, string paramName)
+    {
+        Guard.Finite(value, paramName, "The box's position and size give a corner that is not finite.");
+        return value;
     }
 
     private static void EnsureRule(PdfFillRule rule)
