@@ -179,7 +179,7 @@ public class PublicSurfaceTests
     [Fact]
     public void PdfDocument_AddPage_returns_PdfPage()
     {
-        Assert.Equal(typeof(PdfPage), typeof(PdfDocument).GetMethod(nameof(PdfDocument.AddPage))!.ReturnType);
+        Assert.Equal(typeof(PdfPage), typeof(PdfDocument).GetMethod(nameof(PdfDocument.AddPage), Type.EmptyTypes)!.ReturnType);
     }
 
     [Fact]

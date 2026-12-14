@@ -113,6 +113,7 @@ class UnlimitedPDF.PdfDocument
   public System.Void Save(System.IO.Stream stream)
   public System.Void Save(System.String path)
   public UnlimitedPDF.PdfPage AddPage()
+  public UnlimitedPDF.PdfPage AddPage(System.Double width, System.Double height)
   public UnlimitedPDF.PdfPageSettings AddPageSettings(System.Int32 pageNumber)
   public UnlimitedPDF.PdfPageSettings AddPageSettings(UnlimitedPDF.PdfPageTarget target)
 sealed class UnlimitedPDF.PdfFile

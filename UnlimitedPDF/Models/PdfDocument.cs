@@ -20,7 +20,7 @@ public class PdfDocument
     private double _bodyMarginBottom;
     private double _bodyMarginTop;
     private PageEntry? _flowRoot;
-    private PdfPageSize? _flowRootSize;
+    private PageDimensions? _flowRootSize;
     private PdfRawObject? _infoObject;
     private int _layoutVersion;
     private PagePlanner? _livePlanner;
@@ -74,17 +74,22 @@ public class PdfDocument
     /// <returns>A <see cref="PdfPage"/> object to which content can be added.</returns>
     [AddedVersion("0.0.2")]
     [Description("Adds a new page to the PDF document and returns a page object for adding content.")]
-    public PdfPage AddPage()
-    {
-        var entry = CreatePageEntry(PageSize, pageNumber: _pageEntries.Count + 1, continuationIndex: 0);
-        entry.FlowStart = Body.Items.Count;
+    public PdfPage AddPage() => AddPage(PageDimensions.From(PageSize));
 
-        // Update the /Kids array in the /Pages object to include the new page.
-        _pages.Kids.Add(new PdfIndirectReference(objectNumber: entry.PageObject.ObjectNumber));
-        _pageEntries.Add(entry);
-
-        return entry.Builder!;
-    }
+    /// <summary>
+    /// Adds a new page of an exact size, whatever <see cref="PageSize"/> is, and returns a page object for adding
+    /// content. The page is an ordinary page: header and footer bands, margins, body flow, and page settings apply at
+    /// its own size, and pages a table or the flow continues onto from it keep that size (WR-044). When the body flow is
+    /// used, the page also acts as a page break.
+    /// </summary>
+    /// <param name="width">The page width, in points, from 3 to 14,400.</param>
+    /// <param name="height">The page height, in points, from 3 to 14,400.</param>
+    /// <returns>A <see cref="PdfPage"/> object to which content can be added.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="width"/> or <paramref name="height"/> is not a
+    /// finite number from 3 to 14,400.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Adds a new page of an exact size and returns a page object for adding content.")]
+    public PdfPage AddPage(double width, double height) => AddPage(PageDimensions.Exact(width, height));
 
     /// <summary>
     /// Adds the pages of an existing PDF that <paramref name="ranges"/> choose after the pages added so far, in the
@@ -290,7 +295,7 @@ public class PdfDocument
         foreach (int number in imported.PageNumbers)
         {
             var pageObject = byNumber[number];
-            var entry = new PageEntry(null, null, pageObject, PageSize) { FlowStart = Body.Items.Count };
+            var entry = new PageEntry(null, null, pageObject, PageDimensions.From(PageSize)) { FlowStart = Body.Items.Count };
             _pages.Kids.Add(new PdfIndirectReference(objectNumber: number));
             _pageEntries.Add(entry);
             entries.Add(entry);
@@ -316,7 +321,7 @@ public class PdfDocument
     /// </summary>
     internal void FlowItemAdding()
     {
-        if (_pageEntries.Count == 0 && _flowRootSize is null) _flowRootSize = PageSize;
+        if (_pageEntries.Count == 0 && _flowRootSize is null) _flowRootSize = PageDimensions.From(PageSize);
     }
 
     /// <summary>
@@ -346,7 +351,7 @@ public class PdfDocument
         try
         {
             _livePlanner.Advance(roots, Body.Items, Body.Items.Count, roots.Count - 1);
-            (page, value) = _livePlanner.Probe(Geometry(1, PageSize));
+            (page, value) = _livePlanner.Probe(Geometry(1, PageDimensions.From(PageSize)));
         }
         catch
         {
@@ -359,7 +364,7 @@ public class PdfDocument
         for (; _signedItems < Body.Items.Count; _signedItems++)
             Body.Items[_signedItems].MeasuredSignature = PagePlanner.Signature(Body.Items[_signedItems]);
 
-        _queries.Add(new RemainingQuery(Body.Items.Count, _pageEntries.Count, PageSize, page, value, SettingsSignature()));
+        _queries.Add(new RemainingQuery(Body.Items.Count, _pageEntries.Count, PageDimensions.From(PageSize), page, value, SettingsSignature()));
         return value;
     }
 
@@ -532,7 +537,19 @@ public class PdfDocument
         _ => false,
     };
 
-    private PageEntry CreatePageEntry(PdfPageSize size, int pageNumber, int continuationIndex)
+    private PdfPage AddPage(PageDimensions size)
+    {
+        var entry = CreatePageEntry(size, pageNumber: _pageEntries.Count + 1, continuationIndex: 0);
+        entry.FlowStart = Body.Items.Count;
+
+        // Update the /Kids array in the /Pages object to include the new page.
+        _pages.Kids.Add(new PdfIndirectReference(objectNumber: entry.PageObject.ObjectNumber));
+        _pageEntries.Add(entry);
+
+        return entry.Builder!;
+    }
+
+    private PageEntry CreatePageEntry(PageDimensions size, int pageNumber, int continuationIndex)
     {
         // Determine object numbers for the new page and its content stream.
         int pageObjectNumber = _objects.Objects.Max(o => o.ObjectNumber) + 1;
@@ -728,7 +745,7 @@ public class PdfDocument
 
     // The geometry of a page from the document settings and the page settings, without Last-page settings, which may
     // change content only (WR-030, WR-032).
-    private PageGeometry Geometry(int number, PdfPageSize size) => PageGeometry.Create(size, SettingsFor(number));
+    private PageGeometry Geometry(int number, PageDimensions size) => PageGeometry.Create(size, SettingsFor(number));
 
     private static string MaskKey(PdfImageData mask) => "mask:" + mask.ContentKey;
 
@@ -777,7 +794,7 @@ public class PdfDocument
 
         // Materialize the pages the plan needs: the library's first flow page, then continuation pages, root by root.
         if (NeedsFlowRoot() && _flowRoot is null)
-            _flowRoot = CreatePageEntry(_flowRootSize ?? PageSize, pageNumber: 1, continuationIndex: 0);
+            _flowRoot = CreatePageEntry(_flowRootSize ?? PageDimensions.From(PageSize), pageNumber: 1, continuationIndex: 0);
         var rootEntries = (_flowRoot is not null ? new[] { _flowRoot } : Array.Empty<PageEntry>()).Concat(_pageEntries).ToList();
         int[] used = new int[rootEntries.Count];
         foreach (var page in planned) used[page.RootIndex] = Math.Max(used[page.RootIndex], page.ChainIndex + 1);
@@ -1036,7 +1053,7 @@ public class PdfDocument
     private List<PlanRoot> Roots()
     {
         var roots = new List<PlanRoot>(_pageEntries.Count + 1);
-        if (NeedsFlowRoot()) roots.Add(new PlanRoot(null, _flowRoot?.PageSize ?? _flowRootSize ?? PageSize, Array.Empty<PdfTable>(), 0));
+        if (NeedsFlowRoot()) roots.Add(new PlanRoot(null, _flowRoot?.PageSize ?? _flowRootSize ?? PageDimensions.From(PageSize), Array.Empty<PdfTable>(), 0));
         foreach (var entry in _pageEntries)
         {
             roots.Add(entry.Builder is { } builder
@@ -1496,7 +1513,7 @@ public class PdfDocument
     /// also lists its continuation pages in order and records where the body flow starts on it. An imported page has
     /// no builder or dictionary: its object is the copied page, and its size is the one flow pages after it get.
     /// </summary>
-    private sealed record PageEntry(PdfPage? Builder, PdfPageDictionary? Page, PdfObject PageObject, PdfPageSize PageSize)
+    private sealed record PageEntry(PdfPage? Builder, PdfPageDictionary? Page, PdfObject PageObject, PageDimensions PageSize)
     {
         public List<PageEntry> Chain { get; } = new();
 

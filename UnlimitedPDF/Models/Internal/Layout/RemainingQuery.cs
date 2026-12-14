@@ -10,4 +10,4 @@ namespace UnlimitedPDF.Models.Internal.Layout;
 /// <param name="PageNumber">The page the next item would have landed on.</param>
 /// <param name="Value">The height returned, in points.</param>
 /// <param name="Settings">The layout settings fingerprint when the value was read.</param>
-internal sealed record RemainingQuery(int FlowCount, int CallerPages, PdfPageSize PageSize, int PageNumber, double Value, string Settings);
+internal sealed record RemainingQuery(int FlowCount, int CallerPages, PageDimensions PageSize, int PageNumber, double Value, string Settings);
