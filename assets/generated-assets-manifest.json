@@ -360,6 +360,16 @@
       "capturedOn": "2026-11-18"
     },
     {
+      "path": "originals/readme/drawing.png",
+      "purpose": "Readme screenshot for \"Drawing (drawing.pdf)\": the PDF the docs/guides/drawing.md and nuget/README.md example writes, rendered by Windows.Data.Pdf",
+      "width": 832,
+      "height": 659,
+      "bytes": 41115,
+      "sha256": "d842b212b4ecad9055ffd3dc61516045c73f48696016c26b9ae09f3eb5dec0c1",
+      "capturedFrom": "nuget/README.md \"Drawing\" example",
+      "capturedOn": "2026-12-14"
+    },
+    {
       "path": "originals/readme/html-to-pdf.png",
       "purpose": "Readme screenshot for \"HTML to PDF (invoice.pdf)\": the PDF the README.md and nuget/README.md example writes, as the browser PDF viewer draws it",
       "width": 832,

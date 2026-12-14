@@ -4,6 +4,12 @@ What changed in each release of the [UnlimitedPDF package](https://www.nuget.org
 
 ## 1.3.0
 
+- New: drawing on a page (`PdfPage.Drawing`, `PdfPage.GetDrawing`, `PdfPageDrawing`, `PdfDrawingOrigin`, `PdfPath`, `PdfFillRule`, `PdfStrokeStyle`, `PdfLineCap`, `PdfLineJoin`, `PdfMatrix`): fill, stroke, and clip paths in any colour and opacity, with transforms and a save and restore stack, measured from the page's bottom-left or top-left corner. See [Drawing](docs/guides/drawing.md).
+- New: gradients and patterns (`PdfGradient`, `PdfLinearGradient`, `PdfRadialGradient`, `PdfGradientStop`, `PdfPattern`, `PdfTilingPattern`, `PdfImagePattern`): linear and radial gradients with 2 to 10 stops, each with its own opacity, and cells or pictures repeated across a shape. Each pattern is stored once in the file.
+- New: pictures and glyph runs on the drawing surface (`PdfPageDrawing.DrawImage`, `PdfImage.FromPixels`, `PdfPageDrawing.DrawGlyphs`, `PdfGlyphRun`): pictures from JPEG, PNG, or raw pixels, and glyphs a layout engine has chosen and placed, which embed only the glyphs used and copy and search as the run's text.
+- New: pages of any size (`PdfDocument.AddPage(width, height)`), from 3 to 14,400 points. Headers, footers, margins, and the body flow apply at the page's size, and the pages a table or the flow continues onto keep it.
+- New: one face of a font collection (`.ttc`, `.otc`) with `PdfFontLoadOptions.FaceIndex`, and a font's embedding permission before you load it (`PdfFont.GetEmbeddingPermission`, `PdfFontEmbedding`, `PdfFontEmbeddingPermission`). See [Fonts and languages](docs/guides/fonts-and-languages.md).
+- New: document properties (`PdfDocument.Title`, `Author`, `Subject`, `Keywords`, `Creator`, `CreationDate`, `ModificationDate`, `Language`). Viewers show the title in place of the file name, and screen readers use the language.
 - New: `PdfDocument.CompressStreams`, on by default. Saving compresses the page content and the other streams the library writes itself with `/Filter /FlateDecode`, the lossless compression every PDF reader supports, so pages look exactly as before.
 - Changed: saved PDFs are smaller; a page of text is a small fraction of its 1.2.0 size. Set `CompressStreams` to false for uncompressed output, for example to compare saved bytes or read page operators directly; the file is then the same as 1.2.0 writes. Pages copied from an existing PDF, font programs, and images are written as before.
 
