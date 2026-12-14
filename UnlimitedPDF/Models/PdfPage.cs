@@ -18,6 +18,10 @@ public class PdfPage
 
     #region Constructors and Finalizers
 
+    /// <summary>
+    /// Creates a page that writes its content to <paramref name="contentStream"/>, at <paramref name="size"/> or, when
+    /// that is null, at the size of A4.
+    /// </summary>
     internal PdfPage(PdfPageContentStream contentStream, int pageNumber = 1, int continuationIndex = 0, PageDimensions? size = null)
     {
         _contentStream = contentStream;

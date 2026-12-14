@@ -359,13 +359,15 @@ internal static class TextPipeline
             ? new[] { s, "DFLT", "dflt", "latn" }
             : new[] { "latn", "DFLT", "dflt" });
 
-    // The text of each glyph for ToUnicode, and the spans that need ActualText. Glyphs are taken in groups: the
-    // smallest runs of glyphs that hold every glyph of their clusters (a reordered syllable is one group). A glyph
-    // the font maps a character to stands for that character (the lowest non-control code point, so a glyph means
-    // the same wherever it is drawn); a formed glyph (ligature, half form, reph) stands for the group's characters
-    // that no character glyph accounts for. A group drawn unchanged (one glyph per character, each meaning its
-    // character, in text order) reads back through ToUnicode alone; every other group gets an ActualText span with
-    // its original text (D-005).
+    /// <summary>
+    /// The text of each glyph for ToUnicode, and the spans that need ActualText. Glyphs are taken in groups: the
+    /// smallest runs of glyphs that hold every glyph of their clusters (a reordered syllable is one group). A glyph
+    /// the font maps a character to stands for that character (the lowest non-control code point, so a glyph means
+    /// the same wherever it is drawn); a formed glyph (ligature, half form, reph) stands for the group's characters
+    /// that no character glyph accounts for. A group drawn unchanged (one glyph per character, each meaning its
+    /// character, in text order) reads back through ToUnicode alone; every other group gets an ActualText span with
+    /// its original text (D-005).
+    /// </summary>
     internal static string[] GlyphTexts(PdfFont font, ShapedRun run, string text, List<ActualTextSpan> spans)
     {
         var glyphs = run.Glyphs;

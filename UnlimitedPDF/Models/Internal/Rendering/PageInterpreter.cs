@@ -395,8 +395,8 @@ internal sealed partial class PageInterpreter
                 case "RG": { var c = Numbers(operands, 3); _state.Stroke = (c[0], c[1], c[2]); SetStrokeSpace("DeviceRGB"); break; }
                 case "g": { var c = Numbers(operands, 1); _state.Fill = (c[0], c[0], c[0]); SetFillSpace("DeviceGray"); break; }
                 case "G": { var c = Numbers(operands, 1); _state.Stroke = (c[0], c[0], c[0]); SetStrokeSpace("DeviceGray"); break; }
-                case "k": { var c = Numbers(operands, 4); _state.Fill = FromCmyk(c); SetFillSpace("DeviceCMYK"); break; }
-                case "K": { var c = Numbers(operands, 4); _state.Stroke = FromCmyk(c); SetStrokeSpace("DeviceCMYK"); break; }
+                case "k": { var c = Numbers(operands, 4); _state.Fill = RenderValues.ColorOf(c); SetFillSpace("DeviceCMYK"); break; }
+                case "K": { var c = Numbers(operands, 4); _state.Stroke = RenderValues.ColorOf(c); SetStrokeSpace("DeviceCMYK"); break; }
 
                 // Path construction
                 case "m": { var p = Numbers(operands, 2); AddSegment("M", p); break; }
@@ -467,10 +467,6 @@ internal sealed partial class PageInterpreter
         _state.StrokeSpace = space;
         _state.StrokePattern = null;
     }
-
-    // The PDF specification's conversion from DeviceCMYK to DeviceRGB.
-    private static (double, double, double) FromCmyk(double[] c) =>
-        (1 - Math.Min(1, c[0] + c[3]), 1 - Math.Min(1, c[1] + c[3]), 1 - Math.Min(1, c[2] + c[3]));
 
     // Keeps a reason short when it quotes something from the PDF.
     private static string Shorten(string text) => text.Length <= 32 ? text : text.Substring(0, 32) + "...";

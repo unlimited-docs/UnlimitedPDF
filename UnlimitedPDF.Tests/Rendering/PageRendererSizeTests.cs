@@ -65,11 +65,12 @@ public class PageRendererSizeTests
     public void The_browser_allowlist_keeps_references_inside_the_drawing()
     {
         // A paint or clip may name only an element of the drawing; any other url(...) is dropped (M2). Ids keep to
-        // the renderer's characters.
+        // the renderer's characters. DemoUsabilityTests.Page_drawings_keep_only_the_attribute_values_the_renderer_writes
+        // runs the check itself.
         var script = DemosFile("wwwroot/js/app.js");
 
-        Assert.Contains("(!/url\\s*\\(/i.test(value) || /^url\\(#[A-Za-z0-9_-]+\\)$/.test(value))", script, StringComparison.Ordinal);
-        Assert.Contains("(name !== \"id\" || /^[A-Za-z0-9_-]+$/.test(value))", script, StringComparison.Ordinal);
+        Assert.Contains("return /^(none|#[0-9a-fA-F]{6}|url\\(#[A-Za-z0-9_-]+\\))$/.test(value);", script, StringComparison.Ordinal);
+        Assert.Contains("if (name === \"id\") return /^[A-Za-z0-9_-]+$/.test(value);", script, StringComparison.Ordinal);
     }
 
     #endregion

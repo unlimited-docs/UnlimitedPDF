@@ -140,13 +140,15 @@ internal sealed class ShadingFunction
 {
     #region Fields and Constants
 
+    private const string InvalidMessage = "A shading function is not valid.";
+
+    // The most functions a stitching function joins; each adds at least one colour stop.
+    private const int MaxParts = 256;
+
     private readonly double[] _bounds;
     private readonly double[] _domain;
     private readonly double[] _encode;
     private readonly (double[] Domain, double[] C0, double[] C1, double N)[] _parts;
-
-    // The most functions a stitching function joins; each adds at least one colour stop.
-    private const int MaxParts = 256;
 
     #endregion
 
@@ -165,6 +167,28 @@ internal sealed class ShadingFunction
     #region Methods
 
     #region Public Methods
+
+    /// <summary>
+    /// Returns the colour at an input. At a bound between two functions, the one above is used when
+    /// <paramref name="fromAbove"/> is true, so a sharp step keeps both of its colours.
+    /// </summary>
+    public double[] Evaluate(double x, bool fromAbove)
+    {
+        x = Math.Clamp(x, _domain[0], _domain[1]);
+        int k = 0;
+        while (k < _bounds.Length && (fromAbove ? x >= _bounds[k] : x > _bounds[k])) k++;
+        double low = k == 0 ? _domain[0] : _bounds[k - 1];
+        double high = k == _bounds.Length ? _domain[1] : _bounds[k];
+        double e0 = _encode[2 * k], e1 = _encode[2 * k + 1];
+        double t = high > low ? e0 + (x - low) * (e1 - e0) / (high - low) : e0;
+
+        var (domain, c0, c1, n) = _parts[k];
+        t = Math.Clamp(t, domain[0], domain[1]);
+        double p = n == 1 ? t : Math.Pow(t, n);
+        var result = new double[c0.Length];
+        for (int i = 0; i < result.Length; i++) result[i] = Math.Clamp(c0[i] + p * (c1[i] - c0[i]), 0, 1);
+        return result;
+    }
 
     /// <summary>
     /// Reads a shading function; throws PageRenderException for one the renderer does not draw.
@@ -194,28 +218,6 @@ internal sealed class ShadingFunction
         return new ShadingFunction(domain, parts, bounds, encode);
     }
 
-    /// <summary>
-    /// Returns the colour at an input. At a bound between two functions, the one above is used when
-    /// <paramref name="fromAbove"/> is true, so a sharp step keeps both of its colours.
-    /// </summary>
-    public double[] Evaluate(double x, bool fromAbove)
-    {
-        x = Math.Clamp(x, _domain[0], _domain[1]);
-        int k = 0;
-        while (k < _bounds.Length && (fromAbove ? x >= _bounds[k] : x > _bounds[k])) k++;
-        double low = k == 0 ? _domain[0] : _bounds[k - 1];
-        double high = k == _bounds.Length ? _domain[1] : _bounds[k];
-        double e0 = _encode[2 * k], e1 = _encode[2 * k + 1];
-        double t = high > low ? e0 + (x - low) * (e1 - e0) / (high - low) : e0;
-
-        var (domain, c0, c1, n) = _parts[k];
-        t = Math.Clamp(t, domain[0], domain[1]);
-        double p = n == 1 ? t : Math.Pow(t, n);
-        var result = new double[c0.Length];
-        for (int i = 0; i < result.Length; i++) result[i] = Math.Clamp(c0[i] + p * (c1[i] - c0[i]), 0, 1);
-        return result;
-    }
-
     #endregion
 
     #region Private Methods
@@ -231,17 +233,13 @@ internal sealed class ShadingFunction
         return (domain, c0, c1, n);
     }
 
-    private static PageRenderException Invalid() => new("A shading function is not valid.");
-
     private static int Integer(PdfReadValue? value) =>
         value is PdfReadNumber { IsInteger: true } number ? (int)number.IntegerValue : -1;
 
-    private static double[] Numbers(PdfReadValue? value,
-        Func<PdfReadValue?, PdfReadValue?> resolve, int count)
-    {
-        if (value is not PdfReadArray array || array.Count != count) throw Invalid();
-        return array.Items.Select(item => resolve(item) is PdfReadNumber n && double.IsFinite(n.Value) ? n.Value : throw Invalid()).ToArray();
-    }
+    private static PageRenderException Invalid() => new(InvalidMessage);
+
+    private static double[] Numbers(PdfReadValue? value, Func<PdfReadValue?, PdfReadValue?> resolve, int count) =>
+        RenderValues.FiniteArray(value, resolve, count, InvalidMessage);
 
     #endregion
 

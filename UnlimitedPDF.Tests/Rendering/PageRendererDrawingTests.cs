@@ -125,6 +125,7 @@ public class PageRendererDrawingTests
     [Fact]
     public void A_tiling_pattern_is_drawn_once_and_tiled()
     {
+        // Fills under one transformation share one definition, so many hatch fills stay small (review R-C05).
         var hatch = new PdfTilingPattern(10, 10, cell => cell.Stroke(new PdfPath().MoveTo(0, 0).LineTo(10, 10), PdfColor.Black));
 
         var svg = Svg(d =>
@@ -135,8 +136,46 @@ public class PageRendererDrawingTests
 
         Assert.Single(Regex.Matches(svg, "<g id=\"t-t\\d+\">"));
         var patterns = Regex.Matches(svg, "<pattern id=\"([^\"]+)\" patternUnits=\"userSpaceOnUse\" x=\"0\" y=\"0\" width=\"10\" height=\"10\" patternTransform=\"[^\"]+\"><use href=\"#t-t\\d+\"/></pattern>");
-        Assert.Equal(2, patterns.Count);
-        foreach (Match pattern in patterns) Assert.Contains($"fill=\"url(#{pattern.Groups[1].Value})\"", svg);
+        var pattern = Assert.Single(patterns);
+        Assert.Equal(2, Regex.Matches(svg, $"fill=\"url\\(#{pattern.Groups[1].Value}\\)\"").Count);
+    }
+
+    [Fact]
+    public void A_pattern_inside_a_form_maps_to_the_form_placement()
+    {
+        // The form is placed at (50, 50) and scales its fill by 2: the pattern's cells keep the form's space, so the
+        // pattern transform undoes only the scale inside the form (review C-07).
+        var pdf = RenderTestFiles.OnePage("/X0 Do", "<< /XObject << /X0 5 0 R >> >>", new[]
+        {
+            (5, "/Type /XObject /Subtype /Form /BBox [0 0 100 100] /Matrix [1 0 0 1 50 50] /Resources << /Pattern << /P0 6 0 R >> >>",
+                (byte[]?)Encoding.ASCII.GetBytes("2 0 0 2 0 0 cm /Pattern cs /P0 scn 0 0 10 10 re f")),
+            (6, "/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 4 4] /XStep 4 /YStep 4", (byte[]?)Encoding.ASCII.GetBytes("0 0 1 rg 0 0 2 2 re f")),
+        });
+
+        var page = RenderTestFiles.RenderFirst(pdf);
+
+        Assert.True(page.IsDrawn, page.Reason);
+        Assert.Contains("patternTransform=\"matrix(0.5 0 0 0.5 0 0)\"", page.Svg);
+    }
+
+    [Theory]
+    [InlineData("0 0 m 10 0 l /P0 scn 10 10 l f", "scn")]
+    [InlineData("0 0 m 10 0 l W /P0 scn n", "scn")]
+    [InlineData("0 0 m 10 0 l W* /G0 gs n", "gs")]
+    public void A_pattern_or_soft_mask_set_while_a_path_or_clip_is_pending_is_refused(string content, string op)
+    {
+        // A cell or mask group drawn there would take the pending path or clip as its own (review R-C04). PDF allows
+        // only path operators there, and a clip without a path is refused by W itself, so neither is ever drawn.
+        var pdf = RenderTestFiles.OnePage("/Pattern cs " + content, "<< /Pattern << /P0 5 0 R >> /ExtGState << /G0 << /SMask << /S /Alpha /G 6 0 R >> >> >> >>", new[]
+        {
+            (5, "/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 4 4] /XStep 4 /YStep 4", (byte[]?)Encoding.ASCII.GetBytes("0 0 2 2 re f")),
+            (6, "/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Group << /S /Transparency >>", (byte[]?)Encoding.ASCII.GetBytes("0 0 5 5 re f")),
+        });
+
+        var page = RenderTestFiles.RenderFirst(pdf);
+
+        Assert.False(page.IsDrawn);
+        Assert.Equal($"A path on the page is not finished before the operator {op}.", page.Reason);
     }
 
     [Fact]

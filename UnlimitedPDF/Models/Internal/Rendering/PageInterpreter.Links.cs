@@ -158,13 +158,11 @@ internal sealed partial class PageInterpreter
             throw new PageRenderException("The page draws a form XObject with a transparency group or optional content, which this preview doesn't draw.");
         if (_objects.Resolve(dictionary["BBox"]) is not PdfReadArray { Count: 4 } boxArray)
             throw new PageRenderException("A form XObject on the page has no bounding box.");
-        var box = boxArray.Items.Select(v => _objects.Resolve(v) is PdfReadNumber n && double.IsFinite(n.Value) ? n.Value : throw new PageRenderException("A form XObject's bounding box is not valid.")).ToArray();
-        var matrix = RenderMatrix.Identity;
-        if (_objects.Resolve(dictionary["Matrix"]) is PdfReadArray { Count: 6 } m)
-        {
-            var v = m.Items.Select(item => _objects.Resolve(item) is PdfReadNumber n && double.IsFinite(n.Value) ? n.Value : throw new PageRenderException("A form XObject's matrix is not valid.")).ToArray();
-            matrix = new RenderMatrix(v[0], v[1], v[2], v[3], v[4], v[5]);
-        }
+        var box = FiniteArray(boxArray, 4, "A form XObject's bounding box is not valid.");
+        // A matrix of the wrong length is ignored, as before; one of six entries must be all numbers.
+        var matrix = _objects.Resolve(dictionary["Matrix"]) is PdfReadArray { Count: 6 }
+            ? MatrixEntry(dictionary, "Matrix", "A form XObject's matrix is not valid.")
+            : RenderMatrix.Identity;
 
         if (_saved.Count >= _limits.MaxStateDepth) throw new PageRenderException("The page nests saved states too deeply.");
         _saved.Push(_state);
