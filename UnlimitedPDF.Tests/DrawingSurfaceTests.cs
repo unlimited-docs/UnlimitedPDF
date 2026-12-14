@@ -231,6 +231,16 @@ public class DrawingSurfaceTests
     }
 
     [Fact]
+    public void A_dash_pattern_cannot_be_changed_through_the_list_the_style_returns()
+    {
+        var style = new PdfStrokeStyle { Dash = new[] { 6.0, 3.0 } };
+
+        Assert.IsNotType<double[]>(style.Dash);
+        Assert.Throws<NotSupportedException>(() => ((IList<double>)style.Dash!)[0] = -1);
+        Assert.Equal(new[] { 6.0, 3.0 }, style.Dash);
+    }
+
+    [Fact]
     public void Empty_and_all_zero_dash_patterns_are_refused()
     {
         var style = new PdfStrokeStyle();

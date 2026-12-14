@@ -26,6 +26,9 @@ public sealed class PdfPageDrawing
 
     #region Constructors and Finalizers
 
+    /// <summary>
+    /// Creates the surface of a page.
+    /// </summary>
     internal PdfPageDrawing(PdfPage page, PdfDrawingOrigin origin, double pageHeight)
         : this(page.AddDrawingCommand, origin, pageHeight, isCell: false)
     {
@@ -97,10 +100,10 @@ public sealed class PdfPageDrawing
     public void DrawGlyphs(PdfFont font, double fontSize, PdfGlyphRun run, double x, double y, PdfColor color, double opacity = 1)
     {
         if (font is null) throw new ArgumentNullException(nameof(font));
-        EnsureSize(fontSize, nameof(fontSize));
+        Guard.Positive(fontSize, nameof(fontSize));
         if (run is null) throw new ArgumentNullException(nameof(run));
-        EnsureFinite(x, nameof(x));
-        EnsureFinite(y, nameof(y));
+        Guard.Finite(x, nameof(x));
+        Guard.Finite(y, nameof(y));
         EnsureColor(color, nameof(color));
         EnsureOpacity(opacity, nameof(opacity));
         int glyphCount = font.Font.GlyphCount;
@@ -114,11 +117,11 @@ public sealed class PdfPageDrawing
 
         var state = GraphicsStateResource.For(opacity, 1);
         bool flip = Origin == PdfDrawingOrigin.TopLeft;
-        Record((sb, context) =>
+        Record((sb, sink) =>
         {
-            GraphicsStateResource.Append(sb, context, state);
+            GraphicsStateResource.Append(sb, sink, state);
             DrawingSyntax.AppendColor(sb, color, stroke: false);
-            GlyphRunSyntax.Append(sb, context.Sink!, font, fontSize, run, x, y, flip);
+            GlyphRunSyntax.Append(sb, sink, font, fontSize, run, x, y, flip);
         });
     }
 
@@ -141,10 +144,10 @@ public sealed class PdfPageDrawing
     public void DrawImage(PdfImage image, double x, double y, double width, double height, double opacity = 1)
     {
         if (image is null) throw new ArgumentNullException(nameof(image));
-        EnsureFinite(x, nameof(x));
-        EnsureFinite(y, nameof(y));
-        EnsureSize(width, nameof(width));
-        EnsureSize(height, nameof(height));
+        Guard.Finite(x, nameof(x));
+        Guard.Finite(y, nameof(y));
+        Guard.Positive(width, nameof(width));
+        Guard.Positive(height, nameof(height));
         EnsureOpacity(opacity, nameof(opacity));
 
         var data = image.Data;
@@ -156,11 +159,11 @@ public sealed class PdfPageDrawing
             : box.Then(PdfMatrix.CreateTranslation(x, y));
         var state = GraphicsStateResource.For(opacity, 1);
 
-        Record((sb, context) =>
+        Record((sb, sink) =>
         {
-            GraphicsStateResource.Append(sb, context, state);
+            GraphicsStateResource.Append(sb, sink, state);
             DrawingSyntax.AppendMatrix(sb, place);
-            sb.Append(context.ImageName(data)).Append(" Do\n"); // Do = draw the image
+            sb.Append(sink.ImageName(data)).Append(" Do\n"); // Do = draw the image
         });
     }
 
@@ -185,9 +188,9 @@ public sealed class PdfPageDrawing
         EnsureRule(rule);
         var state = GraphicsStateResource.For(opacity, 1);
 
-        Record((sb, context) =>
+        Record((sb, sink) =>
         {
-            GraphicsStateResource.Append(sb, context, state);
+            GraphicsStateResource.Append(sb, sink, state);
             DrawingSyntax.AppendColor(sb, color, stroke: false);
             DrawingSyntax.AppendPath(sb, segments);
             sb.Append(rule == PdfFillRule.EvenOdd ? "f*\n" : "f\n"); // f = fill non-zero, f* = fill even-odd
@@ -217,12 +220,12 @@ public sealed class PdfPageDrawing
         if (gradient.Stops.Any(stop => stop.Opacity < 1))
             state = new GraphicsStateResource(1, 1, new SoftMaskResource(ShadingResource.Opacities(gradient), DrawingSyntax.Bounds(segments)));
 
-        Record((sb, context) =>
+        Record((sb, sink) =>
         {
-            GraphicsStateResource.Append(sb, context, state);
+            GraphicsStateResource.Append(sb, sink, state);
             DrawingSyntax.AppendPath(sb, segments);
             sb.Append(rule == PdfFillRule.EvenOdd ? "W* n\n" : "W n\n");
-            sb.Append(context.Resources.Name(colors)).Append(" sh\n"); // sh = paint the shading over the clip
+            sb.Append(sink.Drawing.Name(colors)).Append(" sh\n"); // sh = paint the shading over the clip
         });
     }
 
@@ -249,10 +252,10 @@ public sealed class PdfPageDrawing
         var cell = pattern.Cell();
         var resource = new PatternResource(cell, pattern.Width, pattern.Height, Combine(pattern.Placement(Origin), _matrix, nameof(pattern)));
 
-        Record((sb, context) =>
+        Record((sb, sink) =>
         {
             // cs and scn = fill with the named pattern
-            sb.Append("/Pattern cs ").Append(context.Resources.Name(resource)).Append(" scn\n");
+            sb.Append("/Pattern cs ").Append(sink.Drawing.Name(resource)).Append(" scn\n");
             DrawingSyntax.AppendPath(sb, segments);
             sb.Append(rule == PdfFillRule.EvenOdd ? "f*\n" : "f\n");
         });
@@ -285,9 +288,9 @@ public sealed class PdfPageDrawing
         var stroke = (style ?? new PdfStrokeStyle()).Clone();
         var state = GraphicsStateResource.For(fillOpacity, strokeOpacity);
 
-        Record((sb, context) =>
+        Record((sb, sink) =>
         {
-            GraphicsStateResource.Append(sb, context, state);
+            GraphicsStateResource.Append(sb, sink, state);
             DrawingSyntax.AppendColor(sb, fillColor, stroke: false);
             DrawingSyntax.AppendColor(sb, strokeColor, stroke: true);
             DrawingSyntax.AppendStrokeStyle(sb, stroke);
@@ -366,9 +369,9 @@ public sealed class PdfPageDrawing
         var stroke = (style ?? new PdfStrokeStyle()).Clone();
         var state = GraphicsStateResource.For(1, opacity);
 
-        Record((sb, context) =>
+        Record((sb, sink) =>
         {
-            GraphicsStateResource.Append(sb, context, state);
+            GraphicsStateResource.Append(sb, sink, state);
             DrawingSyntax.AppendColor(sb, color, stroke: true);
             DrawingSyntax.AppendStrokeStyle(sb, stroke);
             DrawingSyntax.AppendPath(sb, segments);
@@ -412,24 +415,6 @@ public sealed class PdfPageDrawing
     }
 
     /// <summary>
-    /// Checks that <paramref name="value"/> is a finite number.
-    /// </summary>
-    internal static void EnsureFinite(double value, string paramName)
-    {
-        if (double.IsNaN(value) || double.IsInfinity(value))
-            throw new ArgumentOutOfRangeException(paramName, value, "The value must be a finite number.");
-    }
-
-    /// <summary>
-    /// Checks that <paramref name="value"/> is a finite number greater than zero.
-    /// </summary>
-    internal static void EnsureSize(double value, string paramName)
-    {
-        if (double.IsNaN(value) || double.IsInfinity(value) || value <= 0)
-            throw new ArgumentOutOfRangeException(paramName, value, "The size must be a finite number greater than zero.");
-    }
-
-    /// <summary>
     /// Checks that <paramref name="opacity"/> is a number from 0 to 1.
     /// </summary>
     internal static void EnsureOpacity(double opacity, string paramName)
@@ -465,7 +450,7 @@ public sealed class PdfPageDrawing
     }
 
     // Records a drawing command with the clips and transform in force now.
-    private void Record(Action<StringBuilder, DrawingContext> body) =>
+    private void Record(Action<StringBuilder, PageDrawSink> body) =>
         _add(new DrawingCommand(_clips.ToArray(), _matrix, body));
 
     // Returns the segments of a path that may be drawn, or throws.

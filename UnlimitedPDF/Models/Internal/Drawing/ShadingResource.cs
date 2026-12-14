@@ -46,7 +46,7 @@ internal sealed class ShadingResource : DrawingResource
         var sb = new StringBuilder();
         sb.Append("<< /ShadingType ").Append(type)
           .Append(" /ColorSpace ").Append(colorSpace)
-          .Append(" /Coords ").Append(Array(coords))
+          .Append(" /Coords ").Append(DrawingSyntax.NumberArray(coords))
           .Append(" /Function ").Append(Function(gradient.Stops, values))
           .Append(" /Extend [").Append(gradient.ExtendStart ? "true" : "false").Append(' ').Append(gradient.ExtendEnd ? "true" : "false").Append("] >>");
         return sb.ToString();
@@ -67,16 +67,14 @@ internal sealed class ShadingResource : DrawingResource
         }
 
         static string Exponential((double Start, double End, double[] From, double[] To) span) =>
-            $"<< /FunctionType 2 /Domain [0 1] /C0 {Array(span.From)} /C1 {Array(span.To)} /N 1 >>";
+            $"<< /FunctionType 2 /Domain [0 1] /C0 {DrawingSyntax.NumberArray(span.From)} /C1 {DrawingSyntax.NumberArray(span.To)} /N 1 >>";
 
         if (spans.Count == 1) return Exponential(spans[0]);
 
         var bounds = spans.Skip(1).Select(s => s.Start);
         var encode = string.Join(" ", spans.Select(_ => "0 1"));
-        return $"<< /FunctionType 3 /Domain [0 1] /Functions [{string.Join(" ", spans.Select(Exponential))}] /Bounds {Array(bounds)} /Encode [{encode}] >>";
+        return $"<< /FunctionType 3 /Domain [0 1] /Functions [{string.Join(" ", spans.Select(Exponential))}] /Bounds {DrawingSyntax.NumberArray(bounds)} /Encode [{encode}] >>";
     }
-
-    private static string Array(IEnumerable<double> values) => "[" + string.Join(" ", values.Select(PdfNumber.Format)) + "]";
 
     #endregion
 

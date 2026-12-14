@@ -6,6 +6,12 @@ namespace UnlimitedPDF;
 /// </summary>
 public readonly struct PdfMatrix : IEquatable<PdfMatrix>
 {
+    #region Fields and Constants
+
+    private const string FiniteMessage = "The value must be a finite number.";
+
+    #endregion
+
     #region Constructors and Finalizers
 
     /// <summary>
@@ -22,12 +28,12 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
     [Description("Initializes a matrix from its six numbers.")]
     public PdfMatrix(double a, double b, double c, double d, double e, double f)
     {
-        Ensure(a, nameof(a));
-        Ensure(b, nameof(b));
-        Ensure(c, nameof(c));
-        Ensure(d, nameof(d));
-        Ensure(e, nameof(e));
-        Ensure(f, nameof(f));
+        Guard.Finite(a, nameof(a), FiniteMessage);
+        Guard.Finite(b, nameof(b), FiniteMessage);
+        Guard.Finite(c, nameof(c), FiniteMessage);
+        Guard.Finite(d, nameof(d), FiniteMessage);
+        Guard.Finite(e, nameof(e), FiniteMessage);
+        Guard.Finite(f, nameof(f), FiniteMessage);
         A = a;
         B = b;
         C = c;
@@ -55,9 +61,9 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
     [Description("Returns a matrix that rotates by an angle in degrees around a centre point.")]
     public static PdfMatrix CreateRotation(double degrees, double centerX = 0, double centerY = 0)
     {
-        Ensure(degrees, nameof(degrees));
-        Ensure(centerX, nameof(centerX));
-        Ensure(centerY, nameof(centerY));
+        Guard.Finite(degrees, nameof(degrees), FiniteMessage);
+        Guard.Finite(centerX, nameof(centerX), FiniteMessage);
+        Guard.Finite(centerY, nameof(centerY), FiniteMessage);
 
         // Exact values at quarter turns, so a 90-degree rotation writes 0 rather than 6.1E-17.
         double turns = degrees / 90;
@@ -87,8 +93,8 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
     [Description("Returns a matrix that scales by a horizontal and a vertical factor.")]
     public static PdfMatrix CreateScale(double scaleX, double scaleY)
     {
-        Ensure(scaleX, nameof(scaleX));
-        Ensure(scaleY, nameof(scaleY));
+        Guard.Finite(scaleX, nameof(scaleX), FiniteMessage);
+        Guard.Finite(scaleY, nameof(scaleY), FiniteMessage);
         return new PdfMatrix(scaleX, 0, 0, scaleY, 0, 0);
     }
 
@@ -103,8 +109,8 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
     [Description("Returns a matrix that moves by a horizontal and a vertical distance in points.")]
     public static PdfMatrix CreateTranslation(double x, double y)
     {
-        Ensure(x, nameof(x));
-        Ensure(y, nameof(y));
+        Guard.Finite(x, nameof(x), FiniteMessage);
+        Guard.Finite(y, nameof(y), FiniteMessage);
         return new PdfMatrix(1, 0, 0, 1, x, y);
     }
 
@@ -187,16 +193,6 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
     [AddedVersion("1.3.0")]
     [Description("Returns whether two matrices differ in any of their six numbers.")]
     public static bool operator !=(PdfMatrix left, PdfMatrix right) => !left.Equals(right);
-
-    #endregion
-
-    #region Private Methods
-
-    private static void Ensure(double value, string paramName)
-    {
-        if (double.IsNaN(value) || double.IsInfinity(value))
-            throw new ArgumentOutOfRangeException(paramName, value, "The value must be a finite number.");
-    }
 
     #endregion
 

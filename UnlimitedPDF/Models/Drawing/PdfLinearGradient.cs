@@ -25,10 +25,10 @@ public sealed class PdfLinearGradient : PdfGradient
     public PdfLinearGradient(double startX, double startY, double endX, double endY, IEnumerable<PdfGradientStop> stops)
         : base(stops)
     {
-        PdfPageDrawing.EnsureFinite(startX, nameof(startX));
-        PdfPageDrawing.EnsureFinite(startY, nameof(startY));
-        PdfPageDrawing.EnsureFinite(endX, nameof(endX));
-        PdfPageDrawing.EnsureFinite(endY, nameof(endY));
+        Guard.Finite(startX, nameof(startX));
+        Guard.Finite(startY, nameof(startY));
+        Guard.Finite(endX, nameof(endX));
+        Guard.Finite(endY, nameof(endY));
         if (startX == endX && startY == endY) throw new ArgumentException("The start and end must be different points.", nameof(endX));
 
         StartX = startX;

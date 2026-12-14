@@ -32,8 +32,8 @@ public sealed class PdfImagePattern : PdfPattern
         : base(width, height)
     {
         Image = image ?? throw new ArgumentNullException(nameof(image));
-        PdfPageDrawing.EnsureFinite(offsetX, nameof(offsetX));
-        PdfPageDrawing.EnsureFinite(offsetY, nameof(offsetY));
+        Guard.Finite(offsetX, nameof(offsetX));
+        Guard.Finite(offsetY, nameof(offsetY));
         _offsetX = offsetX;
         _offsetY = offsetY;
     }

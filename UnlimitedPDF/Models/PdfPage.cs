@@ -329,7 +329,7 @@ public class PdfPage
             }
             else if (element is DrawingCommand command)
             {
-                command.ToContent(sb, new DrawingContext(sink, NameFor, sink.Drawing));
+                command.ToContent(sb, sink);
             }
             else
             {

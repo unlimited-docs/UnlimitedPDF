@@ -10,6 +10,31 @@ internal static class DrawingSyntax
     #region Public Methods
 
     /// <summary>
+    /// Appends a fill colour (<c>rg</c>) or stroke colour (<c>RG</c>).
+    /// </summary>
+    /// <param name="sb">The content.</param>
+    /// <param name="color">The colour.</param>
+    /// <param name="stroke">True for the stroke colour.</param>
+    public static void AppendColor(StringBuilder sb, PdfColor color, bool stroke)
+    {
+        sb.Append(PdfNumber.Format(color.R)).Append(' ')
+            .Append(PdfNumber.Format(color.G)).Append(' ')
+            .Append(PdfNumber.Format(color.B))
+            .Append(stroke ? " RG\n" : " rg\n");
+    }
+
+    /// <summary>
+    /// Appends a matrix as a <c>cm</c> operator.
+    /// </summary>
+    /// <param name="sb">The content.</param>
+    /// <param name="matrix">The matrix.</param>
+    public static void AppendMatrix(StringBuilder sb, PdfMatrix matrix)
+    {
+        // cm = concatenate the matrix to the current transform
+        sb.Append(Matrix(matrix)).Append(" cm\n");
+    }
+
+    /// <summary>
     /// Appends a path's construction operators, each point moved by <paramref name="transform"/> when given.
     /// </summary>
     /// <param name="sb">The content.</param>
@@ -46,31 +71,6 @@ internal static class DrawingSyntax
     }
 
     /// <summary>
-    /// Appends a fill colour (<c>rg</c>) or stroke colour (<c>RG</c>).
-    /// </summary>
-    /// <param name="sb">The content.</param>
-    /// <param name="color">The colour.</param>
-    /// <param name="stroke">True for the stroke colour.</param>
-    public static void AppendColor(StringBuilder sb, PdfColor color, bool stroke)
-    {
-        sb.Append(PdfNumber.Format(color.R)).Append(' ')
-            .Append(PdfNumber.Format(color.G)).Append(' ')
-            .Append(PdfNumber.Format(color.B))
-            .Append(stroke ? " RG\n" : " rg\n");
-    }
-
-    /// <summary>
-    /// Appends a matrix as a <c>cm</c> operator.
-    /// </summary>
-    /// <param name="sb">The content.</param>
-    /// <param name="matrix">The matrix.</param>
-    public static void AppendMatrix(StringBuilder sb, PdfMatrix matrix)
-    {
-        // cm = concatenate the matrix to the current transform
-        sb.Append(Matrix(matrix)).Append(" cm\n");
-    }
-
-    /// <summary>
     /// Appends the line style operators of a stroke style.
     /// </summary>
     /// <param name="sb">The content.</param>
@@ -84,7 +84,7 @@ internal static class DrawingSyntax
             .Append(PdfNumber.Format(style.MiterLimit)).Append(" M\n");
         if (style.Dash is { } dash)
         {
-            sb.Append('[').Append(string.Join(" ", dash.Select(PdfNumber.Format))).Append("] ")
+            sb.Append(NumberArray(dash)).Append(' ')
                 .Append(PdfNumber.Format(style.DashPhase)).Append(" d\n");
         }
     }
@@ -92,6 +92,8 @@ internal static class DrawingSyntax
     /// <summary>
     /// Returns the bounds of a path's points: left, bottom, right, top.
     /// </summary>
+    /// <param name="segments">The path segments.</param>
+    /// <returns>The four bounds.</returns>
     public static double[] Bounds(IReadOnlyList<PathSegment> segments)
     {
         // A curve lies inside the hull of its control points, so the points' bounds cover the whole path.
@@ -116,6 +118,13 @@ internal static class DrawingSyntax
     /// <returns>The text, for example <c>1 0 0 1 10 20</c>.</returns>
     public static string Matrix(PdfMatrix matrix) =>
         $"{PdfNumber.Format(matrix.A)} {PdfNumber.Format(matrix.B)} {PdfNumber.Format(matrix.C)} {PdfNumber.Format(matrix.D)} {PdfNumber.Format(matrix.E)} {PdfNumber.Format(matrix.F)}";
+
+    /// <summary>
+    /// Returns numbers as a PDF array of invariant numbers.
+    /// </summary>
+    /// <param name="values">The numbers.</param>
+    /// <returns>The text, for example <c>[0 0.5 1]</c>.</returns>
+    public static string NumberArray(IEnumerable<double> values) => "[" + string.Join(" ", values.Select(PdfNumber.Format)) + "]";
 
     #endregion
 

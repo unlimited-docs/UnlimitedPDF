@@ -5,6 +5,12 @@ namespace UnlimitedPDF;
 /// </summary>
 public sealed class PdfRadialGradient : PdfGradient
 {
+    #region Fields and Constants
+
+    private const string RadiusMessage = "The radius must be a finite number of at least 0.";
+
+    #endregion
+
     #region Constructors and Finalizers
 
     /// <summary>
@@ -28,12 +34,12 @@ public sealed class PdfRadialGradient : PdfGradient
     public PdfRadialGradient(double startX, double startY, double startRadius, double endX, double endY, double endRadius, IEnumerable<PdfGradientStop> stops)
         : base(stops)
     {
-        PdfPageDrawing.EnsureFinite(startX, nameof(startX));
-        PdfPageDrawing.EnsureFinite(startY, nameof(startY));
-        PdfPageDrawing.EnsureFinite(endX, nameof(endX));
-        PdfPageDrawing.EnsureFinite(endY, nameof(endY));
-        EnsureRadius(startRadius, nameof(startRadius));
-        EnsureRadius(endRadius, nameof(endRadius));
+        Guard.Finite(startX, nameof(startX));
+        Guard.Finite(startY, nameof(startY));
+        Guard.Finite(endX, nameof(endX));
+        Guard.Finite(endY, nameof(endY));
+        Guard.NonNegative(startRadius, nameof(startRadius), RadiusMessage);
+        Guard.NonNegative(endRadius, nameof(endRadius), RadiusMessage);
         if (startRadius == 0 && endRadius == 0) throw new ArgumentException("At least one radius must be greater than zero.", nameof(endRadius));
 
         StartX = startX;
@@ -43,20 +49,6 @@ public sealed class PdfRadialGradient : PdfGradient
         EndY = endY;
         EndRadius = endRadius;
     }
-
-    #endregion
-
-    #region Methods
-
-    #region Private Methods
-
-    private static void EnsureRadius(double radius, string paramName)
-    {
-        if (double.IsNaN(radius) || double.IsInfinity(radius) || radius < 0)
-            throw new ArgumentOutOfRangeException(paramName, radius, "The radius must be a finite number of at least 0.");
-    }
-
-    #endregion
 
     #endregion
 

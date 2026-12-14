@@ -26,7 +26,6 @@ internal sealed class PatternCell
     /// </summary>
     public static PatternCell From(IReadOnlyList<DrawingCommand> commands)
     {
-        var resources = new DrawingResources();
         var images = new List<PdfImageData>();
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -42,12 +41,13 @@ internal sealed class PatternCell
         }
 
         var sb = new StringBuilder();
-        var context = new DrawingContext(null, NameFor, resources);
+        // A cell has its own sink: its resources and images are the cell's, not the page's.
+        var sink = new PageDrawSink(NameFor);
         foreach (var command in commands)
         {
-            command.ToContent(sb, context);
+            command.ToContent(sb, sink);
         }
-        return new PatternCell(sb.ToString(), resources.Entries.ToArray(), images);
+        return new PatternCell(sb.ToString(), sink.Drawing.Entries.ToArray(), images);
     }
 
     #endregion

@@ -30,10 +30,10 @@ internal sealed class GraphicsStateResource : DrawingResource
     /// <summary>
     /// Appends the operator that sets <paramref name="state"/>, when there is one.
     /// </summary>
-    public static void Append(StringBuilder sb, DrawingContext context, GraphicsStateResource? state)
+    public static void Append(StringBuilder sb, PageDrawSink sink, GraphicsStateResource? state)
     {
         if (state is null) return;
-        sb.Append(context.Resources.Name(state)).Append(" gs\n"); // gs = set the graphics state
+        sb.Append(sink.Drawing.Name(state)).Append(" gs\n"); // gs = set the graphics state
     }
 
     public override (string Dictionary, byte[]? Stream) Write(DrawingObjectWriter writer)

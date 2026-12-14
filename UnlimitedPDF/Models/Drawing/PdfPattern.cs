@@ -18,8 +18,8 @@ public abstract class PdfPattern
 
     private protected PdfPattern(double width, double height)
     {
-        PdfPageDrawing.EnsureSize(width, nameof(width));
-        PdfPageDrawing.EnsureSize(height, nameof(height));
+        Guard.Positive(width, nameof(width));
+        Guard.Positive(height, nameof(height));
         Width = width;
         Height = height;
     }

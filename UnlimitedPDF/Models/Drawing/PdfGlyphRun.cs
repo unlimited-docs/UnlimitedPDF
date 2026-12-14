@@ -47,9 +47,9 @@ public sealed class PdfGlyphRun
                 throw new ArgumentOutOfRangeException(nameof(glyphIds), GlyphIds[i], "A glyph ID must be from 0 to 65,535.");
             if (Clusters[i] < 0 || Clusters[i] > text.Length)
                 throw new ArgumentOutOfRangeException(nameof(clusters), Clusters[i], "A cluster index must be inside the text.");
-            PdfPageDrawing.EnsureFinite(Advances[i], nameof(advances));
-            PdfPageDrawing.EnsureFinite(OffsetsX[i], nameof(offsetsX));
-            PdfPageDrawing.EnsureFinite(OffsetsY[i], nameof(offsetsY));
+            Guard.Finite(Advances[i], nameof(advances));
+            Guard.Finite(OffsetsX[i], nameof(offsetsX));
+            Guard.Finite(OffsetsY[i], nameof(offsetsY));
         }
     }
 

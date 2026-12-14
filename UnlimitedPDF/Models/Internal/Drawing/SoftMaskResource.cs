@@ -31,7 +31,7 @@ internal sealed class SoftMaskResource : DrawingResource
 
     public override (string Dictionary, byte[]? Stream) Write(DrawingObjectWriter writer)
     {
-        string box = "[" + string.Join(" ", _box.Select(PdfNumber.Format)) + "]";
+        string box = DrawingSyntax.NumberArray(_box);
         string dictionary = $"<< /Type /XObject /Subtype /Form /BBox {box} /Group << /S /Transparency /CS /DeviceGray >> " +
                             $"/Resources << /Shading << /Sh1 {new PdfIndirectReference(writer.ObjectFor(_opacities))} >> >> >>";
         return (dictionary, Encoding.ASCII.GetBytes("/Sh1 sh\n")); // sh = paint the shading over the clip

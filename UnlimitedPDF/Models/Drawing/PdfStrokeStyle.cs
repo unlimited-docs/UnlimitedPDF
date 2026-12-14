@@ -9,7 +9,7 @@ public sealed class PdfStrokeStyle
     #region Fields and Constants
 
     private PdfLineCap _cap = PdfLineCap.Butt;
-    private double[]? _dash;
+    private IReadOnlyList<double>? _dash;
     private double _dashPhase;
     private PdfLineJoin _join = PdfLineJoin.Miter;
     private double _miterLimit = 10;
@@ -94,11 +94,10 @@ public sealed class PdfStrokeStyle
             if (copy.Length == 0) throw new ArgumentException("A dash pattern needs at least one length; use null for a solid line.", nameof(value));
             foreach (double length in copy)
             {
-                if (double.IsNaN(length) || double.IsInfinity(length) || length < 0)
-                    throw new ArgumentOutOfRangeException(nameof(value), length, "Each dash length must be a finite number of points, zero or greater.");
+                Guard.NonNegative(length, nameof(value), "Each dash length must be a finite number of points, zero or greater.");
             }
             if (copy.All(length => length == 0)) throw new ArgumentException("A dash pattern needs at least one length greater than zero.", nameof(value));
-            _dash = copy;
+            _dash = Array.AsReadOnly(copy);
         }
     }
 
@@ -113,8 +112,7 @@ public sealed class PdfStrokeStyle
         get => _dashPhase;
         set
         {
-            if (double.IsNaN(value) || double.IsInfinity(value) || value < 0)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "The dash phase must be a finite number of points, zero or greater.");
+            Guard.NonNegative(value, nameof(value), "The dash phase must be a finite number of points, zero or greater.");
             _dashPhase = value;
         }
     }
@@ -164,8 +162,7 @@ public sealed class PdfStrokeStyle
         get => _width;
         set
         {
-            if (double.IsNaN(value) || double.IsInfinity(value) || value < 0)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "The line width must be a finite number of points, zero or greater.");
+            Guard.NonNegative(value, nameof(value), "The line width must be a finite number of points, zero or greater.");
             _width = value;
         }
     }
