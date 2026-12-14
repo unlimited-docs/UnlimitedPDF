@@ -490,7 +490,7 @@ public class PdfDocument
         var own = new List<(string Key, PdfReadValue Value)>();
         void Add(string key, string? text)
         {
-            if (text is not null) own.Add((key, new PdfReadString(OutlineBuilder.TextBytes(text))));
+            if (text is not null) own.Add((key, new PdfReadString(InfoText(text))));
         }
         Add("Title", Title);
         Add("Author", Author);
@@ -530,6 +530,18 @@ public class PdfDocument
     }
 
     private static bool IsAsciiLetter(char c) => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z';
+
+    // A text string: printable ASCII as it is, anything else as UTF-16BE with a byte order mark. Both are written
+    // as hex strings, so no caller character can end the string (A05).
+    private static byte[] InfoText(string text)
+    {
+        if (text.All(c => c >= 0x20 && c < 0x7F)) return Encoding.ASCII.GetBytes(text);
+        var bytes = new byte[2 + 2 * text.Length];
+        bytes[0] = 0xFE;
+        bytes[1] = 0xFF;
+        Encoding.BigEndianUnicode.GetBytes(text, 0, text.Length, bytes, 2);
+        return bytes;
+    }
 
     // A PDF date: D:YYYYMMDDHHmmSS and the offset from UTC as +HH'mm' or -HH'mm', or Z for UTC.
     private static string InfoDate(DateTimeOffset date)

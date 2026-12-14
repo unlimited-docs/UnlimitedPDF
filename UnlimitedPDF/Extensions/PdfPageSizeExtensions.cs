@@ -44,4 +44,18 @@ public static class PdfPageSizeExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, null)
         };
     }
+
+    /// <summary>
+    /// Converts the specified <see cref="PdfPageSize"/> to a string representation of its media box
+    /// dimensions.
+    /// </summary>
+    /// <remarks>The returned string specifies the lower-left and upper-right corners of the media box in a
+    /// coordinate system where the origin is at the lower-left corner of the page.</remarks>
+    /// <param name="pageSize">The page size to convert.</param>
+    /// <returns>A string representing the media box dimensions in the format "[0 0 width height]".</returns>
+    internal static string ToMediaBoxString(this PdfPageSize pageSize)
+    {
+        var (width, height) = pageSize.ToDimensions();
+        return $"[0 0 {width.ToString(CultureInfo.InvariantCulture)} {height.ToString(CultureInfo.InvariantCulture)}]";
+    }
 }
