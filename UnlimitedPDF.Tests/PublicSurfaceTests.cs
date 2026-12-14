@@ -93,6 +93,42 @@ public class PublicSurfaceTests
     }
 
     [Fact]
+    public void Members_new_in_1_3_0_record_their_version_and_a_description()
+    {
+        // The drawing story's additions (AC-15, PR-003): every member of its new types, and its new members on
+        // existing types, first ship in 1.3.0 and say what they do.
+        var newTypes = new[]
+        {
+            typeof(PdfPageDrawing), typeof(PdfPath), typeof(PdfMatrix), typeof(PdfStrokeStyle), typeof(PdfGradient),
+            typeof(PdfLinearGradient), typeof(PdfRadialGradient), typeof(PdfGradientStop), typeof(PdfPattern),
+            typeof(PdfTilingPattern), typeof(PdfImagePattern), typeof(PdfGlyphRun), typeof(PdfFontEmbedding),
+        };
+        var members = newTypes
+            .SelectMany(type => type.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(member => member is ConstructorInfo or PropertyInfo || (member is MethodInfo method && !method.IsSpecialName))
+            .Where(member => member is not ConstructorInfo { DeclaringType.IsAbstract: true })
+            .Concat(new MemberInfo[]
+            {
+                typeof(PdfDocument).GetMethod(nameof(PdfDocument.AddPage), new[] { typeof(double), typeof(double) })!,
+                typeof(PdfPage).GetProperty(nameof(PdfPage.Drawing))!,
+                typeof(PdfPage).GetMethod(nameof(PdfPage.GetDrawing))!,
+                typeof(PdfImage).GetMethod(nameof(PdfImage.FromPixels))!,
+                typeof(PdfFont).GetMethod(nameof(PdfFont.GetEmbeddingPermission))!,
+                typeof(PdfFontLoadOptions).GetProperty(nameof(PdfFontLoadOptions.FaceIndex))!,
+            })
+            .Concat(new[] { "Title", "Author", "Subject", "Keywords", "Creator", "CreationDate", "ModificationDate", "Language" }
+                .Select(name => (MemberInfo)typeof(PdfDocument).GetProperty(name)!))
+            .ToList();
+
+        Assert.True(members.Count > 60);
+        Assert.All(members, member =>
+        {
+            Assert.True(VersionOf(member) == "1.3.0", $"{member.DeclaringType!.Name}.{member.Name} records {VersionOf(member) ?? "no version"}.");
+            Assert.False(string.IsNullOrWhiteSpace(member.GetCustomAttribute<DescriptionAttribute>()?.Description), $"{member.DeclaringType!.Name}.{member.Name} has no description.");
+        });
+    }
+
+    [Fact]
     public void The_stream_compression_switch_records_its_version_and_is_on_by_default()
     {
         // WR-042: one switch on PdfDocument, on by default (AC-07). PdfOperations takes none (AC-08); the recorded

@@ -11,6 +11,9 @@ internal static class GoldenDocuments
 {
     #region Fields and Constants
 
+    public const string DocumentProperties = "document-properties";
+    public const string DrawingCustomPage = "drawing-custom-page";
+    public const string DrawingTopLeft = "drawing-top-left";
     public const string FlowKeep = "flow-keep";
     public const string HeaderFooter = "header-footer";
     public const string Invoice = "invoice";
@@ -46,6 +49,9 @@ internal static class GoldenDocuments
             PaginatedTable => BuildPaginatedTable(),
             TextPages => BuildTextPages(),
             Merge => BuildMerge(),
+            DrawingCustomPage => BuildDrawingCustomPage(),
+            DrawingTopLeft => BuildDrawingTopLeft(),
+            DocumentProperties => BuildDocumentProperties(),
             _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Unknown golden document.")
         };
 
@@ -58,6 +64,83 @@ internal static class GoldenDocuments
     #endregion
 
     #region Private Methods
+
+    // A custom-size page with the drawing features of the 1.3.0 story: paths, transforms, clips, opacity, gradients
+    // with stop opacity, a tiling pattern, a tiled picture, and a picture (AC-01 to AC-10). Glyph runs need an embedded
+    // font, whose program is compressed by the runtime's zlib, so their content is pinned by DrawingGlyphRunTests.
+    private static PdfDocument BuildDrawingCustomPage()
+    {
+        var document = new PdfDocument();
+        var drawing = document.AddPage(400, 300).Drawing;
+        var square = new PdfPath().AddRectangle(20, 20, 80, 80);
+
+        drawing.Fill(square, PdfColor.FromRgb(200, 30, 30));
+        drawing.Stroke(new PdfPath().MoveTo(20, 120).CurveTo(60, 180, 100, 60, 140, 120), PdfColor.Black,
+            new PdfStrokeStyle { Width = 3, Cap = PdfLineCap.Round, Join = PdfLineJoin.Round, Dash = new[] { 6.0, 3.0 } });
+        drawing.FillAndStroke(new PdfPath().AddEllipse(120, 20, 80, 60), PdfColor.FromRgb(30, 120, 200), PdfColor.Black, fillOpacity: 0.5, strokeOpacity: 0.75);
+
+        drawing.Save();
+        drawing.Translate(260, 60);
+        drawing.Rotate(30);
+        drawing.Clip(new PdfPath().AddEllipse(-40, -40, 80, 80));
+        drawing.Fill(new PdfPath().AddRectangle(-50, -50, 100, 100), new PdfLinearGradient(-40, 0, 40, 0, new[]
+        {
+            new PdfGradientStop(0, PdfColor.FromRgb(255, 200, 0)),
+            new PdfGradientStop(0.5, PdfColor.FromRgb(255, 80, 0), opacity: 0.6),
+            new PdfGradientStop(1, PdfColor.FromRgb(120, 0, 160)),
+        }));
+        drawing.Restore();
+
+        drawing.Fill(new PdfPath().AddEllipse(300, 150, 80, 80), new PdfRadialGradient(330, 180, 0, 340, 190, 40, new[]
+        {
+            new PdfGradientStop(0, PdfColor.White),
+            new PdfGradientStop(1, PdfColor.FromRgb(0, 90, 60)),
+        }) { ExtendEnd = false });
+
+        var hatch = new PdfTilingPattern(8, 8, cell => cell.Stroke(new PdfPath().MoveTo(0, 0).LineTo(8, 8), PdfColor.FromRgb(90, 90, 90)));
+        drawing.Fill(new PdfPath().AddRectangle(160, 120, 100, 60), hatch);
+
+        // JPEG pictures pass through unchanged; raw pixels are compressed by the runtime's zlib, whose bytes differ
+        // between .NET versions, so they are pinned by structure tests rather than golden bytes.
+        var picture = PdfImage.FromBytes(new JpegBuilder { Width = 4, Height = 4 }.Build());
+        drawing.Fill(new PdfPath().AddRectangle(20, 200, 120, 60), new PdfImagePattern(picture, 20, 20));
+        drawing.DrawImage(picture, 160, 200, 40, 40, opacity: 0.8);
+        return document;
+    }
+
+    // A top-left origin surface: y grows downward, and pictures, glyphs, and pattern cells stay upright (AC-03).
+    private static PdfDocument BuildDrawingTopLeft()
+    {
+        var document = new PdfDocument();
+        var drawing = document.AddPage(300, 200).GetDrawing(PdfDrawingOrigin.TopLeft);
+        drawing.Fill(new PdfPath().AddRectangle(10, 10, 100, 40), PdfColor.FromRgb(0, 128, 255));
+        drawing.Stroke(new PdfPath().MoveTo(10, 60).LineTo(110, 60), PdfColor.Black);
+        var picture = PdfImage.FromBytes(new JpegBuilder { Width = 2, Height = 4 }.Build());
+        drawing.DrawImage(picture, 130, 10, 20, 40);
+        drawing.Fill(new PdfPath().AddRectangle(160, 10, 60, 60), new PdfTilingPattern(10, 10, cell => cell.Fill(new PdfPath().AddRectangle(0, 0, 5, 5), PdfColor.Black)));
+        drawing.Translate(20, 100);
+        drawing.Scale(2, 1);
+        drawing.Fill(new PdfPath().AddRectangle(0, 0, 30, 30), PdfColor.FromRgb(0, 160, 0), opacity: 0.5);
+        return document;
+    }
+
+    // Document properties in more than one script, a language tag, and fixed dates (AC-14).
+    private static PdfDocument BuildDocumentProperties()
+    {
+        var document = new PdfDocument
+        {
+            Title = "Quarterly report",
+            Author = "Département des finances",
+            Subject = "التقرير الفصلي",
+            Keywords = "report, quarter, रिपोर्ट",
+            Creator = "Golden builder",
+            CreationDate = new DateTimeOffset(2026, 12, 1, 9, 30, 0, TimeSpan.FromHours(5.5)),
+            ModificationDate = new DateTimeOffset(2026, 12, 2, 18, 15, 0, TimeSpan.Zero),
+            Language = "en-US",
+        };
+        document.AddPage().AddText("Quarterly report", 72, 760);
+        return document;
+    }
 
     // Body flow: a heading kept with a table that continues with its header row repeated, a block, a kept table, a
     // page break, and a caller page whose page-coordinate table shares its continuation page with the flow.

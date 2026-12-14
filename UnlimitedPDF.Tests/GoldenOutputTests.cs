@@ -38,6 +38,9 @@ public class GoldenOutputTests
 
     public static TheoryData<string> Documents => new()
     {
+        GoldenDocuments.DocumentProperties,
+        GoldenDocuments.DrawingCustomPage,
+        GoldenDocuments.DrawingTopLeft,
         GoldenDocuments.FlowKeep,
         GoldenDocuments.HeaderFooter,
         GoldenDocuments.Invoice,

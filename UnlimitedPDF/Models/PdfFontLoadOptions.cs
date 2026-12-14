@@ -41,6 +41,8 @@ public sealed class PdfFontLoadOptions
     /// is 0, the collection's first face; a single font file has only face 0.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Gets or sets which face of a font collection to load, counting from 0.")]
     public int FaceIndex
     {
         get => _faceIndex;

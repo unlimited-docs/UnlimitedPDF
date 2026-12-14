@@ -1437,6 +1437,7 @@ public class PdfDocument
     /// Gets or sets the document's author (<c>/Author</c>), or null to write none. Text in any script is kept.
     /// </summary>
     [AddedVersion("1.3.0")]
+    [Description("Gets or sets the document's author, or null to write none.")]
     public string? Author { get; set; }
 
     /// <summary>
@@ -1444,18 +1445,21 @@ public class PdfDocument
     /// write none.
     /// </summary>
     [AddedVersion("1.3.0")]
+    [Description("Gets or sets the date the document was created, or null to write none.")]
     public DateTimeOffset? CreationDate { get; set; }
 
     /// <summary>
     /// Gets or sets the application that made the document's content (<c>/Creator</c>), or null to write none.
     /// </summary>
     [AddedVersion("1.3.0")]
+    [Description("Gets or sets the application that made the document's content, or null to write none.")]
     public string? Creator { get; set; }
 
     /// <summary>
     /// Gets or sets the document's keywords (<c>/Keywords</c>), or null to write none.
     /// </summary>
     [AddedVersion("1.3.0")]
+    [Description("Gets or sets the document's keywords, or null to write none.")]
     public string? Keywords { get; set; }
 
     /// <summary>
@@ -1464,6 +1468,7 @@ public class PdfDocument
     /// </summary>
     /// <exception cref="ArgumentException">The value is not a BCP 47 language tag.</exception>
     [AddedVersion("1.3.0")]
+    [Description("Gets or sets the document's language as a BCP 47 tag, or null to write none.")]
     public string? Language
     {
         get => _language;
@@ -1480,12 +1485,14 @@ public class PdfDocument
     /// write none.
     /// </summary>
     [AddedVersion("1.3.0")]
+    [Description("Gets or sets the date the document was last changed, or null to write none.")]
     public DateTimeOffset? ModificationDate { get; set; }
 
     /// <summary>
     /// Gets or sets the document's subject (<c>/Subject</c>), or null to write none.
     /// </summary>
     [AddedVersion("1.3.0")]
+    [Description("Gets or sets the document's subject, or null to write none.")]
     public string? Subject { get; set; }
 
     /// <summary>
@@ -1493,6 +1500,7 @@ public class PdfDocument
     /// in place of the file name (<c>/DisplayDocTitle</c>). Text in any script is kept.
     /// </summary>
     [AddedVersion("1.3.0")]
+    [Description("Gets or sets the document's title, or null to write none.")]
     public string? Title { get; set; }
 
     /// <summary>

@@ -181,6 +181,22 @@ public class PageRendererDrawingTests
         Assert.Empty(Regex.Matches(svg, " ([A-Za-z:-]+)=\"").Select(m => m.Groups[1].Value).Except(attributes));
     }
 
+    [Theory]
+    [InlineData("drawing-custom-page")]
+    [InlineData("drawing-top-left")]
+    public void The_drawing_golden_pages_are_drawn_whole(string name)
+    {
+        var page = RenderTestFiles.RenderFirst(GoldenDocuments.Build(name));
+
+        Assert.True(page.IsDrawn, page.Reason);
+        Assert.Contains("<pattern ", page.Svg);
+        Assert.Contains("opacity=\"", page.Svg);
+        if (name == "drawing-custom-page")
+        {
+            foreach (string element in new[] { "<linearGradient ", "<radialGradient ", "<mask ", "<clipPath " }) Assert.Contains(element, page.Svg);
+        }
+    }
+
     [Fact]
     public void Shading_colours_are_bounded()
     {
