@@ -87,7 +87,7 @@ internal sealed class PageDrawSink
     public DrawingResources Drawing { get; } = new();
 
     /// <summary>
-    /// Gets the standard fonts the page uses, in resource-name order.
+    /// Gets the document's caller-font faces, shared by every page, which give each face its resource name.
     /// </summary>
     public EmbeddedFonts EmbeddedFonts { get; }
 
@@ -96,6 +96,9 @@ internal sealed class PageDrawSink
     /// </summary>
     public IReadOnlyList<EmbeddedFace> Faces => _faces;
 
+    /// <summary>
+    /// Gets the standard fonts the page uses, in resource-name order.
+    /// </summary>
     public IReadOnlyCollection<StandardFont> Fonts => _fonts;
 
     /// <summary>

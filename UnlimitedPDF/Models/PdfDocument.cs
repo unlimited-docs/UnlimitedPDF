@@ -664,7 +664,7 @@ public class PdfDocument
     // pages with HTML text also map their standard fonts (WR-038). A page must name each font its content uses: viewers
     // built on Apple's PDF engine (every browser on iPhone and iPad) skip text whose font isn't in the page's resources,
     // where desktop viewers quietly fall back to a default font (QF-26111305).
-    private PdfDictionary CreateResources(IReadOnlyList<PdfImageData> images, IReadOnlyCollection<StandardFont> fonts, IReadOnlyList<EmbeddedFace> faces, DrawingResources? drawing = null)
+    private PdfDictionary CreateResources(IReadOnlyList<PdfImageData> images, IReadOnlyCollection<StandardFont> fonts, IReadOnlyList<EmbeddedFace> faces, DrawingResources? drawing)
     {
         var resources = new PdfDictionary();
         foreach (var category in (drawing?.Entries ?? Array.Empty<(string Name, DrawingResource Resource)>()).GroupBy(e => e.Resource.Category).Where(g => g.Key is not null))
@@ -989,12 +989,11 @@ public class PdfDocument
             entry.PageObject.Content = entry.Page.ToString();
         }
 
-        // The other streams the library writes itself, the ToUnicode maps and the streams the page importer added,
-        // follow this save's CompressStreams too; copied streams are never touched (WR-042).
+        // The other streams the library writes itself, the ToUnicode maps, the streams the page importer added, and the
+        // drawing surface's groups and patterns, follow this save's CompressStreams too; copied streams are never touched (WR-042).
         foreach (var obj in _objects.Objects)
         {
             if (obj is PdfRawObject raw) raw.ApplyCompression(CompressStreams);
-            else if (obj is DrawingStreamObject drawn) drawn.ApplyCompression(CompressStreams);
         }
 
         // The output declares the highest version among the imported files, and at least 1.7 (WR-036).
@@ -1081,6 +1080,46 @@ public class PdfDocument
             yield return char.IsSurrogatePair(text, i) ? char.ConvertToUtf32(text, i) : text[i];
     }
 
+    // Stores a drawing resource once per document, with the resources and images it refers to (WR-043). Its object
+    // number is taken before it writes itself, so resources that refer to each other get numbers in a stable order.
+    private int RegisterDrawing(DrawingResource resource)
+    {
+        if (_drawingObjects.TryGetValue(resource.Key, out int known)) return known;
+
+        int number = _objects.Objects.Max(o => o.ObjectNumber) + 1;
+        var placeholder = new PdfObject(number, string.Empty);
+        _objects.AddObject(placeholder);
+        _drawingObjects[resource.Key] = number;
+
+        var writer = new DrawingObjectWriter(
+            RegisterDrawing,
+            image =>
+            {
+                RegisterImage(image);
+                return _imageObjects[image.ContentKey];
+            });
+        (string Dictionary, byte[]? Stream) written;
+        try
+        {
+            written = resource.Write(writer);
+        }
+        catch
+        {
+            // Nothing half-registered stays behind: the resource and every object, resource, and image numbered after
+            // it were added by this call, so they all go and the numbers stay contiguous (A08).
+            _objects.Objects.RemoveAll(o => o.ObjectNumber >= number);
+            foreach (var key in _drawingObjects.Where(entry => entry.Value >= number).Select(entry => entry.Key).ToList()) _drawingObjects.Remove(key);
+            foreach (var key in _imageObjects.Where(entry => entry.Value >= number).Select(entry => entry.Key).ToList()) _imageObjects.Remove(key);
+            throw;
+        }
+        var (dictionary, stream) = written;
+        int index = _objects.Objects.IndexOf(placeholder);
+        if (stream is null) placeholder.Content = dictionary;
+        // The entries between the brackets; the length and filter are added after them.
+        else _objects.Objects[index] = PdfRawObject.LibraryStream(number, stream, dictionary.Substring(2, dictionary.Length - 4));
+        return number;
+    }
+
     // Writes each caller font the save draws with: its glyphs from every page (the first text recorded for a glyph is
     // kept), and its five objects, appended after every existing object at the first save that uses the face and
     // rewritten by later saves (WR-039, WR-002).
@@ -1128,45 +1167,6 @@ public class PdfDocument
         int number = _objects.Objects.Max(o => o.ObjectNumber) + 1;
         _objects.AddObject(new PdfObject(number, new StandardFontObject(font).ToString()));
         _standardFontObjects[font] = number;
-    }
-
-    // Stores a drawing resource once per document, with the resources and images it refers to (WR-043). Its object
-    // number is taken before it writes itself, so resources that refer to each other get numbers in a stable order.
-    private int RegisterDrawing(DrawingResource resource)
-    {
-        if (_drawingObjects.TryGetValue(resource.Key, out int known)) return known;
-
-        int number = _objects.Objects.Max(o => o.ObjectNumber) + 1;
-        var placeholder = new PdfObject(number, string.Empty);
-        _objects.AddObject(placeholder);
-        _drawingObjects[resource.Key] = number;
-
-        var writer = new DrawingObjectWriter(
-            RegisterDrawing,
-            image =>
-            {
-                RegisterImage(image);
-                return _imageObjects[image.ContentKey];
-            });
-        (string Dictionary, byte[]? Stream) written;
-        try
-        {
-            written = resource.Write(writer);
-        }
-        catch
-        {
-            // Nothing half-registered stays behind: the resource and every object, resource, and image numbered after
-            // it were added by this call, so they all go and the numbers stay contiguous (A08).
-            _objects.Objects.RemoveAll(o => o.ObjectNumber >= number);
-            foreach (var key in _drawingObjects.Where(entry => entry.Value >= number).Select(entry => entry.Key).ToList()) _drawingObjects.Remove(key);
-            foreach (var key in _imageObjects.Where(entry => entry.Value >= number).Select(entry => entry.Key).ToList()) _imageObjects.Remove(key);
-            throw;
-        }
-        var (dictionary, stream) = written;
-        int index = _objects.Objects.IndexOf(placeholder);
-        if (stream is null) placeholder.Content = dictionary;
-        else _objects.Objects[index] = new DrawingStreamObject(number, dictionary, stream);
-        return number;
     }
 
     // Appends the image, and its mask unless an identical mask is already stored, as new objects numbered after every

@@ -26,6 +26,9 @@ internal sealed class RenderGradient
 
     #region Public Methods
 
+    /// <summary>
+    /// Creates a gradient to draw from a shading read from the page, turning a radial one whose end circle lies inside its start circle around.
+    /// </summary>
     public static RenderGradient Create(bool radial, double[] coords, bool extendStart, bool extendEnd, List<(double Offset, (double Red, double Green, double Blue) Color)> stops)
     {
         if (!radial) return new RenderGradient(false, coords, extendStart, extendEnd, stops);
@@ -94,10 +97,19 @@ internal sealed class RenderGradient
 
     #region Properties, Indexers
 
+    /// <summary>
+    /// Gets the shading coordinates: x0 y0 x1 y1 for an axial shading, x0 y0 r0 x1 y1 r1 for a radial one.
+    /// </summary>
     public double[] Coords { get; }
 
+    /// <summary>
+    /// Gets whether the colour continues past the end.
+    /// </summary>
     public bool ExtendEnd { get; }
 
+    /// <summary>
+    /// Gets whether the colour continues before the start.
+    /// </summary>
     public bool ExtendStart { get; }
 
     /// <summary>
@@ -107,8 +119,14 @@ internal sealed class RenderGradient
         ? Coords[5] <= 0
         : Coords[0] == Coords[2] && Coords[1] == Coords[3];
 
+    /// <summary>
+    /// Gets whether the shading is radial.
+    /// </summary>
     public bool Radial { get; }
 
+    /// <summary>
+    /// Gets the colour stops, offsets ascending.
+    /// </summary>
     public IReadOnlyList<(double Offset, (double Red, double Green, double Blue) Color)> Stops { get; }
 
     #endregion
@@ -148,6 +166,9 @@ internal sealed class ShadingFunction
 
     #region Public Methods
 
+    /// <summary>
+    /// Reads a shading function; throws PageRenderException for one the renderer does not draw.
+    /// </summary>
     public static ShadingFunction Read(PdfReadValue? value, Func<PdfReadValue?, PdfReadValue?> resolve, int components)
     {
         if (value is not PdfReadDictionary function)

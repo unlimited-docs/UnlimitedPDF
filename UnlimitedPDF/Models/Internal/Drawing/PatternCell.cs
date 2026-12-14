@@ -56,12 +56,24 @@ internal sealed class PatternCell
 
     #region Properties, Indexers
 
+    /// <summary>
+    /// Gets the cell's content-stream operators.
+    /// </summary>
     public string Content { get; }
 
+    /// <summary>
+    /// Gets the images the cell draws, in the order of their names.
+    /// </summary>
     public IReadOnlyList<PdfImageData> Images { get; }
 
+    /// <summary>
+    /// Gets a key equal for cells with equal content, resources, and images.
+    /// </summary>
     public string Key { get; }
 
+    /// <summary>
+    /// Gets the resources the cell names, in order of first use.
+    /// </summary>
     public IReadOnlyList<(string Name, DrawingResource Resource)> Resources { get; }
 
     #endregion

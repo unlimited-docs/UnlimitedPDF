@@ -7,6 +7,9 @@ public sealed class PdfFontEmbedding
 {
     #region Constructors and Finalizers
 
+    /// <summary>
+    /// Creates the result from a font's permission and flags.
+    /// </summary>
     internal PdfFontEmbedding(PdfFontEmbeddingPermission permission, bool allowsSubsetting, bool bitmapOnly, bool canEmbed)
     {
         Permission = permission;

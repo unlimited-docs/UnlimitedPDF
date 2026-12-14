@@ -96,6 +96,7 @@ public sealed class PdfRadialGradient : PdfGradient
     [Description("Gets the y-coordinate of the start circle's centre.")]
     public double StartY { get; }
 
+    /// <inheritdoc/>
     internal override (int ShadingType, double[] Coords) Geometry => (3, new[] { StartX, StartY, StartRadius, EndX, EndY, EndRadius });
 
     #endregion

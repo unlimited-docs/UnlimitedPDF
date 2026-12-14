@@ -44,6 +44,7 @@ public sealed class PdfImagePattern : PdfPattern
 
     #region Internal Methods
 
+    /// <inheritdoc/>
     internal override void DrawCell(PdfPageDrawing cell) => cell.DrawImage(Image, 0, 0, Width, Height);
 
     #endregion
@@ -59,8 +60,10 @@ public sealed class PdfImagePattern : PdfPattern
     [Description("Gets the picture.")]
     public PdfImage Image { get; }
 
+    /// <inheritdoc/>
     internal override double OffsetX => _offsetX;
 
+    /// <inheritdoc/>
     internal override double OffsetY => _offsetY;
 
     #endregion

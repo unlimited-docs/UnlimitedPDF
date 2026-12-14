@@ -29,6 +29,7 @@ internal sealed class SoftMaskResource : DrawingResource
 
     #region Public Methods
 
+    /// <inheritdoc/>
     public override (string Dictionary, byte[]? Stream) Write(DrawingObjectWriter writer)
     {
         string box = DrawingSyntax.NumberArray(_box);
@@ -43,10 +44,13 @@ internal sealed class SoftMaskResource : DrawingResource
 
     #region Properties, Indexers
 
+    /// <inheritdoc/>
     public override string? Category => null;
 
+    /// <inheritdoc/>
     public override string Key => "mask:" + string.Join(",", _box.Select(PdfNumber.Format)) + ";" + _opacities.Key;
 
+    /// <inheritdoc/>
     public override string Prefix => "Mask";
 
     #endregion

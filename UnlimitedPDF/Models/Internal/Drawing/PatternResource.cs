@@ -17,6 +17,9 @@ internal sealed class PatternResource : DrawingResource
 
     #region Constructors and Finalizers
 
+    /// <summary>
+    /// Creates a tiling pattern from a cell, its size in points, and its placement in page space.
+    /// </summary>
     public PatternResource(PatternCell cell, double width, double height, PdfMatrix matrix)
     {
         _cell = cell;
@@ -31,6 +34,7 @@ internal sealed class PatternResource : DrawingResource
 
     #region Public Methods
 
+    /// <inheritdoc/>
     public override (string Dictionary, byte[]? Stream) Write(DrawingObjectWriter writer)
     {
         var resources = new List<string>();
@@ -58,10 +62,13 @@ internal sealed class PatternResource : DrawingResource
 
     #region Properties, Indexers
 
+    /// <inheritdoc/>
     public override string? Category => "Pattern";
 
+    /// <inheritdoc/>
     public override string Key => $"pat:{PdfNumber.Format(_width)},{PdfNumber.Format(_height)};{DrawingSyntax.Matrix(_matrix)}\n{_cell.Key}";
 
+    /// <inheritdoc/>
     public override string Prefix => "P";
 
     #endregion

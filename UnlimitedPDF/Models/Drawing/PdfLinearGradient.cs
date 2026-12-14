@@ -69,6 +69,7 @@ public sealed class PdfLinearGradient : PdfGradient
     [Description("Gets the y-coordinate of the start.")]
     public double StartY { get; }
 
+    /// <inheritdoc/>
     internal override (int ShadingType, double[] Coords) Geometry => (2, new[] { StartX, StartY, EndX, EndY });
 
     #endregion

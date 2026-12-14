@@ -38,6 +38,7 @@ public sealed class PdfTilingPattern : PdfPattern
 
     #region Internal Methods
 
+    /// <inheritdoc/>
     internal override void DrawCell(PdfPageDrawing cell) => _drawCell(cell);
 
     #endregion

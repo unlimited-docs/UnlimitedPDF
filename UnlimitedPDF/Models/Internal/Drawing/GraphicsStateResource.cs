@@ -8,6 +8,9 @@ internal sealed class GraphicsStateResource : DrawingResource
 {
     #region Constructors and Finalizers
 
+    /// <summary>
+    /// Creates a graphics state with the given opacities and optional soft mask.
+    /// </summary>
     public GraphicsStateResource(double fillOpacity, double strokeOpacity, DrawingResource? softMask = null)
     {
         FillOpacity = fillOpacity;
@@ -36,6 +39,7 @@ internal sealed class GraphicsStateResource : DrawingResource
         sb.Append(sink.Drawing.Name(state)).Append(" gs\n"); // gs = set the graphics state
     }
 
+    /// <inheritdoc/>
     public override (string Dictionary, byte[]? Stream) Write(DrawingObjectWriter writer)
     {
         var sb = new StringBuilder("<< /Type /ExtGState");
@@ -53,16 +57,28 @@ internal sealed class GraphicsStateResource : DrawingResource
 
     #region Properties, Indexers
 
+    /// <inheritdoc/>
     public override string? Category => "ExtGState";
 
+    /// <summary>
+    /// Gets the fill opacity, from 0 to 1.
+    /// </summary>
     public double FillOpacity { get; }
 
+    /// <inheritdoc/>
     public override string Key => "gs:" + PdfNumber.Format(FillOpacity) + ";" + PdfNumber.Format(StrokeOpacity) + ";" + SoftMask?.Key;
 
+    /// <inheritdoc/>
     public override string Prefix => "GS";
 
+    /// <summary>
+    /// Gets the luminosity soft mask, or null.
+    /// </summary>
     public DrawingResource? SoftMask { get; }
 
+    /// <summary>
+    /// Gets the stroke opacity, from 0 to 1.
+    /// </summary>
     public double StrokeOpacity { get; }
 
     #endregion

@@ -34,6 +34,7 @@ internal sealed class ShadingResource : DrawingResource
     public static ShadingResource Opacities(PdfGradient gradient) =>
         new(Build(gradient, "/DeviceGray", stop => new[] { stop.Opacity }));
 
+    /// <inheritdoc/>
     public override (string Dictionary, byte[]? Stream) Write(DrawingObjectWriter writer) => (_dictionary, null);
 
     #endregion
@@ -82,10 +83,13 @@ internal sealed class ShadingResource : DrawingResource
 
     #region Properties, Indexers
 
+    /// <inheritdoc/>
     public override string? Category => "Shading";
 
+    /// <inheritdoc/>
     public override string Key => "sh:" + _dictionary;
 
+    /// <inheritdoc/>
     public override string Prefix => "Sh";
 
     #endregion
