@@ -30,7 +30,7 @@ public abstract class PdfGradient
             if (i > 0 && list[i].Offset < list[i - 1].Offset)
                 throw new ArgumentException("The stops' offsets must be in ascending order.", nameof(stops));
         }
-        Stops = list;
+        Stops = Array.AsReadOnly(list);
     }
 
     #endregion

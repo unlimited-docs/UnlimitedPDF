@@ -14,6 +14,16 @@ public class DrawingGradientTests
     #region Public Methods
 
     [Fact]
+    public void The_stops_cannot_be_changed_through_the_list_the_gradient_returns()
+    {
+        var gradient = new PdfLinearGradient(0, 0, 100, 0, new[] { new PdfGradientStop(0, PdfColor.White), new PdfGradientStop(1, PdfColor.Black) });
+
+        Assert.IsNotType<PdfGradientStop[]>(gradient.Stops);
+        Assert.Throws<NotSupportedException>(() => ((IList<PdfGradientStop>)gradient.Stops)[0] = null!);
+        Assert.NotNull(gradient.Stops[0]);
+    }
+
+    [Fact]
     public void Two_stops_write_an_axial_shading_with_one_function()
     {
         var gradient = new PdfLinearGradient(0, 0, 100, 0, new[] { new PdfGradientStop(0, new PdfColor(1, 0, 0)), new PdfGradientStop(1, new PdfColor(0, 0, 1)) });
