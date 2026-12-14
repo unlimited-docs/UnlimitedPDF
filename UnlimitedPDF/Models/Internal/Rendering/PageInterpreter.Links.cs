@@ -147,13 +147,14 @@ internal sealed partial class PageInterpreter
     }
 
     // Draws a form XObject: its content, through its /Matrix and clipped to its /BBox, with its own resources.
-    private void DrawForm(PdfReadStream form)
+    // A soft mask's group is drawn as a group: its transparency group entry is expected there (isGroup).
+    private void DrawForm(PdfReadStream form, bool isGroup = false)
     {
         var dictionary = form.Dictionary;
         if (_inText) throw new PageRenderException("The page draws a form XObject inside a text object, which PDF doesn't allow.");
         if (_formDepth >= _limits.MaxFormDepth) throw new PageRenderException("The page nests form XObjects too deeply.");
         if (++_formDraws > MaxFormDraws) throw new PageRenderException("The page draws too many form XObjects.");
-        if (dictionary.ContainsKey("Group") || dictionary.ContainsKey("OC"))
+        if ((dictionary.ContainsKey("Group") && !isGroup) || dictionary.ContainsKey("OC"))
             throw new PageRenderException("The page draws a form XObject with a transparency group or optional content, which this preview doesn't draw.");
         if (_objects.Resolve(dictionary["BBox"]) is not PdfReadArray { Count: 4 } boxArray)
             throw new PageRenderException("A form XObject on the page has no bounding box.");
@@ -169,7 +170,7 @@ internal sealed partial class PageInterpreter
         _saved.Push(_state);
         _state = _state.Copy();
         _state.OpenGroups = 0;
-        _state.Ctm = matrix.Then(_state.Ctm);
+        _state.Ctm = _state.BaseSpace = matrix.Then(_state.Ctm);
         if (!_state.Ctm.IsFinite()) throw new PageRenderException("The page has a transformation that is not finite.");
 
         // Clip to the bounding box, as a path the form never painted.

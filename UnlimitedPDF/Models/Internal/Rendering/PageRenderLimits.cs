@@ -30,7 +30,10 @@ internal sealed record PageRenderLimits(
     int MaxGlyphs,
     int MaxFonts,
     int MaxFontTextCharacters,
-    int MaxGlyphComponents)
+    int MaxGlyphComponents,
+    int MaxShadingStops,
+    int MaxPatternDepth,
+    int MaxSoftMaskDepth)
 {
     #region Properties, Indexers
 
@@ -51,7 +54,10 @@ internal sealed record PageRenderLimits(
         MaxGlyphs: 1_000_000,
         MaxFonts: 32,
         MaxFontTextCharacters: 4_000_000,
-        MaxGlyphComponents: 100_000);
+        MaxGlyphComponents: 100_000,
+        MaxShadingStops: 1024,
+        MaxPatternDepth: 8,
+        MaxSoftMaskDepth: 8);
 
     #endregion
 }

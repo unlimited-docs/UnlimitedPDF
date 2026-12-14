@@ -59,7 +59,9 @@ internal sealed partial class PageInterpreter
         var placement = new RenderMatrix(1, 0, 0, -1, 0, 1).Then(_state.Ctm);
         _body.Append("<use href=\"#").Append(id).Append("\" transform=\"");
         SvgText.AppendMatrix(_body, placement);
-        _body.Append("\"/>");
+        _body.Append('"');
+        AppendOpacity(_body, "opacity", _state.FillOpacity); // an image is painted with the fill opacity
+        _body.Append("/>");
         _images++;
         CheckOutput();
     }

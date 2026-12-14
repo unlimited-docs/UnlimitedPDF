@@ -324,12 +324,15 @@ internal sealed partial class PageInterpreter
         {
             var textToUser = new RenderMatrix(_state.HorizontalScale, 0, 0, 1, 0, 0).Then(_textMatrix);
             double userScale = Math.Sqrt(Math.Abs(textToUser.A * textToUser.D - textToUser.B * textToUser.C)) * Math.Abs(scale);
+            RequireColorForText();
             _body.Append(" stroke=\"");
             SvgText.AppendColor(_body, _state.Stroke.Red, _state.Stroke.Green, _state.Stroke.Blue);
+            _body.Append('"');
+            AppendOpacity(_body, "stroke-opacity", _state.StrokeOpacity);
             if (_state.LineWidth <= 0 || userScale <= 0)
-                _body.Append("\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\""); // the thinnest line, as for paths
+                _body.Append(" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\""); // the thinnest line, as for paths
             else
-                _body.Append("\" stroke-width=\"").Append(SvgText.Number(_state.LineWidth / userScale)).Append('"');
+                _body.Append(" stroke-width=\"").Append(SvgText.Number(_state.LineWidth / userScale)).Append('"');
         }
         _body.Append('>');
 
@@ -370,9 +373,8 @@ internal sealed partial class PageInterpreter
 
     private void AppendFill()
     {
-        _body.Append(" fill=\"");
-        SvgText.AppendColor(_body, _state.Fill.Red, _state.Fill.Green, _state.Fill.Blue);
-        _body.Append('"');
+        RequireColorForText();
+        AppendPaint(_body, fill: true);
     }
 
     // The line width is in user space; the text element's units are text space, so it is scaled back.
@@ -380,12 +382,15 @@ internal sealed partial class PageInterpreter
     {
         var textToUser = new RenderMatrix(_state.HorizontalScale, 0, 0, 1, 0, 0).Then(_textMatrix);
         double scale = Math.Sqrt(Math.Abs(textToUser.A * textToUser.D - textToUser.B * textToUser.C));
+        RequireColorForText();
         _body.Append(" stroke=\"");
         SvgText.AppendColor(_body, _state.Stroke.Red, _state.Stroke.Green, _state.Stroke.Blue);
+        _body.Append('"');
+        AppendOpacity(_body, "stroke-opacity", _state.StrokeOpacity);
         if (_state.LineWidth <= 0 || scale <= 0)
-            _body.Append("\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\""); // the thinnest line, as for paths
+            _body.Append(" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\""); // the thinnest line, as for paths
         else
-            _body.Append("\" stroke-width=\"").Append(SvgText.Number(_state.LineWidth / scale)).Append('"');
+            _body.Append(" stroke-width=\"").Append(SvgText.Number(_state.LineWidth / scale)).Append('"');
     }
 
     // Drops characters XML can't hold (control codes, unpaired surrogates) and turns tabs and line breaks into spaces,

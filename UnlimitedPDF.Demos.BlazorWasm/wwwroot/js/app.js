@@ -275,13 +275,16 @@ export function disposeSiteSearch(root) {
 // checking it holds only what the renderer writes: a fixed set of elements and attributes, links to web pages, mail,
 // or another page, and images as PNG or JPEG data. Anything else is dropped, so a page can never run a script or load
 // from another site (A05). Pages are asked for as they come near the view, and the page in view is reported.
-const svgElements = new Set(["svg", "defs", "rect", "path", "clipPath", "g", "text", "use", "image", "a", "title"]);
+const svgElements = new Set(["svg", "defs", "rect", "path", "clipPath", "g", "text", "use", "image", "a", "title",
+    "linearGradient", "radialGradient", "stop", "pattern", "mask"]);
 const svgAttributes = new Set([
     "xmlns", "viewBox", "width", "height", "x", "y", "d", "transform", "id", "fill", "fill-opacity", "fill-rule",
     "clip-path", "clip-rule", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit",
     "stroke-dasharray", "stroke-dashoffset", "vector-effect", "font-family", "font-size", "font-weight", "font-style",
     "font-variant", "textLength", "lengthAdjust", "xml:space", "preserveAspectRatio", "href", "aria-label", "target",
-    "rel", "data-pdf-page"]);
+    "rel", "data-pdf-page", "opacity", "stroke-opacity", "mask", "maskUnits", "mask-type", "gradientUnits",
+    "gradientTransform", "x1", "y1", "x2", "y2", "cx", "cy", "r", "fx", "fy", "fr", "offset", "stop-color",
+    "patternUnits", "patternTransform"]);
 
 function safeHref(element, value) {
     switch (element.localName) {

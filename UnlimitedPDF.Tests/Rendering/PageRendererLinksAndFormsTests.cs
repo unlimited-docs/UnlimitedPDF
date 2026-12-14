@@ -124,7 +124,7 @@ public class PageRendererLinksAndFormsTests
         var pages = RenderTestFiles.RenderAll(pdf);
 
         Assert.Equal(new[] { true, false, true }, pages.Select(p => p.IsDrawn));
-        Assert.Contains("operator sh", pages[1].Reason);
+        Assert.Contains("shading it doesn't have", pages[1].Reason);
     }
 
     [Fact]

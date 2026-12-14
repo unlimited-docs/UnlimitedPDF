@@ -142,7 +142,7 @@ public class DemoUsabilityTests
         Assert.DoesNotContain("canShowPdfInPage", script, StringComparison.Ordinal);
         Assert.DoesNotContain("showInFrame", script, StringComparison.Ordinal);
         Assert.Contains("new DOMParser().parseFromString(text, \"image/svg+xml\")", script, StringComparison.Ordinal);
-        Assert.Contains("const svgElements = new Set([\"svg\", \"defs\", \"rect\", \"path\", \"clipPath\", \"g\", \"text\", \"use\", \"image\", \"a\", \"title\"]);", script, StringComparison.Ordinal);
+        Assert.Contains("const svgElements = new Set([\"svg\", \"defs\", \"rect\", \"path\", \"clipPath\", \"g\", \"text\", \"use\", \"image\", \"a\", \"title\",\n    \"linearGradient\", \"radialGradient\", \"stop\", \"pattern\", \"mask\"]);", script.Replace("\r\n", "\n"), StringComparison.Ordinal);
         Assert.Contains("case \"image\": return /^data:image\\/(png|jpeg);base64,", script, StringComparison.Ordinal);
         Assert.Contains("case \"a\": return /^#[A-Za-z0-9_-]+$/.test(value) || /^(https?:|mailto:)/i.test(value);", script, StringComparison.Ordinal);
         Assert.Contains("canvas.replaceChildren(drawing);", script, StringComparison.Ordinal);
