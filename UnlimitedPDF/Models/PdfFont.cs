@@ -65,17 +65,21 @@ public sealed class PdfFont
     /// </summary>
     /// <param name="data">The font file bytes (.ttf, .otf, .ttc, or .otc).</param>
     /// <param name="faceIndex">The face of a font collection, counting from 0; 0 for a single font.</param>
+    /// <param name="maxFileSize">The file size limit, in bytes, or null to use <see cref="DefaultMaxFileSize"/>, as
+    /// <see cref="PdfFontLoadOptions.MaxFileSize"/> gives it for a load.</param>
     /// <returns>The embedding permission.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="data"/> is null.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The file has no face <paramref name="faceIndex"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The file has no face <paramref name="faceIndex"/>, or
+    /// <paramref name="maxFileSize"/> is zero or negative.</exception>
     /// <exception cref="PdfFontException">The data is not a supported font, is damaged, or is over the size
     /// limit.</exception>
     [AddedVersion("1.3.0")]
     [Description("Reads what a font's own embedding permission allows, without loading the font.")]
-    public static PdfFontEmbedding GetEmbeddingPermission(byte[] data, int faceIndex = 0)
+    public static PdfFontEmbedding GetEmbeddingPermission(byte[] data, int faceIndex = 0, long? maxFileSize = null)
     {
         if (data is null) throw new ArgumentNullException(nameof(data));
-        CheckSize(data.Length, DefaultMaxFileSize);
+        if (maxFileSize <= 0) throw new ArgumentOutOfRangeException(nameof(maxFileSize), maxFileSize, "The file size limit must be greater than zero.");
+        CheckSize(data.Length, maxFileSize ?? DefaultMaxFileSize);
         ushort fsType = OpenTypeFont.Parse(data, faceIndex).FsType;
         var permission = Permission(fsType);
         bool bitmapOnly = (fsType & BitmapOnly) != 0;

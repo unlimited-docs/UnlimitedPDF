@@ -175,7 +175,7 @@ sealed class UnlimitedPDF.PdfFont
   public static UnlimitedPDF.PdfFont FromBytes(System.Byte[] data, UnlimitedPDF.PdfFontLoadOptions? options = null)
   public static UnlimitedPDF.PdfFont FromFile(System.String path, UnlimitedPDF.PdfFontLoadOptions? options = null)
   public static UnlimitedPDF.PdfFont FromStream(System.IO.Stream stream, UnlimitedPDF.PdfFontLoadOptions? options = null)
-  public static UnlimitedPDF.PdfFontEmbedding GetEmbeddingPermission(System.Byte[] data, System.Int32 faceIndex = 0)
+  public static UnlimitedPDF.PdfFontEmbedding GetEmbeddingPermission(System.Byte[] data, System.Int32 faceIndex = 0, System.Nullable<System.Int64> maxFileSize = null)
   static System.Int64 DefaultMaxFileSize { public get; public set }
 sealed class UnlimitedPDF.PdfFontEmbedding
   System.Boolean AllowsSubsetting { public get }

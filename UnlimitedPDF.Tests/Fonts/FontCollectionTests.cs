@@ -158,6 +158,11 @@ public class FontCollectionTests
     public void The_permission_query_checks_its_input()
     {
         Assert.Throws<ArgumentNullException>(() => PdfFont.GetEmbeddingPermission(null!));
+        // The size limit is the one a load would use (review R-C07).
+        byte[] font = Face("Alpha Sans", "A");
+        Assert.Equal(PdfFontErrorReason.TooLarge, Assert.Throws<PdfFontException>(() => PdfFont.GetEmbeddingPermission(font, maxFileSize: font.Length - 1)).Reason);
+        Assert.True(PdfFont.GetEmbeddingPermission(font, maxFileSize: font.Length).CanEmbed);
+        Assert.Equal("maxFileSize", Assert.Throws<ArgumentOutOfRangeException>(() => PdfFont.GetEmbeddingPermission(font, maxFileSize: 0)).ParamName);
         Assert.Equal(PdfFontErrorReason.UnsupportedFormat, Assert.Throws<PdfFontException>(() => PdfFont.GetEmbeddingPermission(new byte[16])).Reason);
     }
 

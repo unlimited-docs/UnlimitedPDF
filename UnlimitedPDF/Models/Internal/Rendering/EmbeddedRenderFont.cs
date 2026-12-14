@@ -75,7 +75,10 @@ internal sealed class EmbeddedRenderFont : RenderFont
         {
             // Glyph IDs are the codes only with an identity CID-to-GID map.
             if (cid.ContainsKey("CIDToGIDMap") && resolve(cid["CIDToGIDMap"]) is not PdfReadName { Value: "Identity" }) return null;
-            trueType = OpenTypeFont.Parse(decode(fontFile2));
+            // A font program is one face; a collection in its place is not a font this renderer draws (D-016).
+            byte[] program = decode(fontFile2);
+            if (program.Length >= 4 && program[0] == (byte)'t' && program[1] == (byte)'t' && program[2] == (byte)'c' && program[3] == (byte)'f') return null;
+            trueType = OpenTypeFont.Parse(program);
             if (trueType.Outlines != FontOutlines.TrueType || trueType.UnitsPerEm == 0) return null;
             unitsToEm = 1.0 / trueType.UnitsPerEm;
         }
