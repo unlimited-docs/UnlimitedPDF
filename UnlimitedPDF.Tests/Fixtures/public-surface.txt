@@ -99,6 +99,14 @@ class UnlimitedPDF.PdfDocument
   System.Double MarginLeft { public get; public set }
   System.Double MarginRight { public get; public set }
   System.Double MarginTop { public get; public set }
+  System.Nullable<System.DateTimeOffset> CreationDate { public get; public set }
+  System.Nullable<System.DateTimeOffset> ModificationDate { public get; public set }
+  System.String? Author { public get; public set }
+  System.String? Creator { public get; public set }
+  System.String? Keywords { public get; public set }
+  System.String? Language { public get; public set }
+  System.String? Subject { public get; public set }
+  System.String? Title { public get; public set }
   UnlimitedPDF.PdfBodyFlow Body { public get }
   UnlimitedPDF.PdfPageSection Footer { public get }
   UnlimitedPDF.PdfPageSection Header { public get }

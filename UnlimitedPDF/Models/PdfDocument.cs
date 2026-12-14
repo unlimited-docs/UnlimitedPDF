@@ -23,6 +23,11 @@ public class PdfDocument
     private PageEntry? _flowRoot;
     private PageDimensions? _flowRootSize;
     private PdfRawObject? _infoObject;
+    private List<(string Key, PdfReadValue Value)>? _copiedInfo;
+    private byte[]? _copiedInfoBody;
+    private byte[]? _copiedMetadataBody;
+    private byte[]? _copiedMetadataStream;
+    private string? _language;
     private int _layoutVersion;
     private PagePlanner? _livePlanner;
     private string? _livePlannerStamp;
@@ -476,6 +481,73 @@ public class PdfDocument
             what));
     }
 
+    // Writes /Info for this save: the copied entries with each property the caller set in place of the copied one
+    // (A-03). With no property set, the copied dictionary is written as it was copied and a document without a
+    // metadata source gets no /Info, as before. Returns whether the caller set any property.
+    private bool WriteInfo()
+    {
+        var own = new List<(string Key, PdfReadValue Value)>();
+        void Add(string key, string? text)
+        {
+            if (text is not null) own.Add((key, new PdfReadString(InfoText(text))));
+        }
+        Add("Title", Title);
+        Add("Author", Author);
+        Add("Subject", Subject);
+        Add("Keywords", Keywords);
+        Add("Creator", Creator);
+        if (CreationDate is { } created) own.Add(("CreationDate", new PdfReadString(Encoding.ASCII.GetBytes(InfoDate(created)))));
+        if (ModificationDate is { } modified) own.Add(("ModDate", new PdfReadString(Encoding.ASCII.GetBytes(InfoDate(modified)))));
+
+        if (own.Count == 0)
+        {
+            if (_infoObject is not null) _infoObject.Body = _copiedInfoBody ?? Encoding.ASCII.GetBytes("<< >>");
+            return false;
+        }
+
+        var keys = new HashSet<string>(own.Select(entry => entry.Key), StringComparer.Ordinal);
+        var entries = (_copiedInfo ?? new List<(string Key, PdfReadValue Value)>()).Where(entry => !keys.Contains(entry.Key)).Concat(own).ToList();
+        var sb = new StringBuilder();
+        PdfValueWriter.AppendDictionary(sb, entries, _ => null);
+        byte[] body = Encoding.ASCII.GetBytes(sb.ToString());
+        if (_infoObject is null) _infoObject = AddRawObject(body);
+        else _infoObject.Body = body;
+        return true;
+    }
+
+    // A BCP 47 tag in its general form: a primary language of 2 to 8 letters, then subtags of 1 to 8 letters or
+    // digits, joined by hyphens, at most 64 characters (the form, not the registry, is checked).
+    private static bool IsLanguageTag(string value)
+    {
+        if (value.Length == 0 || value.Length > 64) return false;
+        var subtags = value.Split('-');
+        if (subtags[0].Length is < 2 or > 8 || !subtags[0].All(IsAsciiLetter)) return false;
+        return subtags.Skip(1).All(s => s.Length is >= 1 and <= 8 && s.All(c => IsAsciiLetter(c) || c is >= '0' and <= '9'));
+    }
+
+    private static bool IsAsciiLetter(char c) => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z';
+
+    // A text string: printable ASCII as it is, anything else as UTF-16BE with a byte order mark. Both are written
+    // as hex strings, so no caller character can end the string (A05).
+    private static byte[] InfoText(string text)
+    {
+        if (text.All(c => c >= 0x20 && c < 0x7F)) return Encoding.ASCII.GetBytes(text);
+        var bytes = new byte[2 + 2 * text.Length];
+        bytes[0] = 0xFE;
+        bytes[1] = 0xFF;
+        Encoding.BigEndianUnicode.GetBytes(text, 0, text.Length, bytes, 2);
+        return bytes;
+    }
+
+    // A PDF date: D:YYYYMMDDHHmmSS and the offset from UTC as +HH'mm' or -HH'mm', or Z for UTC.
+    private static string InfoDate(DateTimeOffset date)
+    {
+        string text = "D:" + date.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
+        if (date.Offset == TimeSpan.Zero) return text + "Z";
+        var offset = date.Offset.Duration();
+        return text + (date.Offset < TimeSpan.Zero ? "-" : "+") + offset.Hours.ToString("00", CultureInfo.InvariantCulture) + "'" + offset.Minutes.ToString("00", CultureInfo.InvariantCulture) + "'";
+    }
+
     // Copies the metadata source's /Info dictionary and XMP stream once, at the first save that needs them (WR-040).
     // Only direct values of /Info are kept (an indirect one is resolved); strings are written again, escaped
     // (A05). Damage there is ignored, as for the title PdfFile reads, because the pages are complete without it.
@@ -500,7 +572,9 @@ public class PdfDocument
                 {
                     var sb = new StringBuilder();
                     PdfValueWriter.AppendDictionary(sb, entries, noReferences);
-                    _infoObject = AddRawObject(Encoding.ASCII.GetBytes(sb.ToString()));
+                    _copiedInfo = entries;
+                    _copiedInfoBody = Encoding.ASCII.GetBytes(sb.ToString());
+                    _infoObject = AddRawObject(_copiedInfoBody);
                 }
             }
 
@@ -519,7 +593,9 @@ public class PdfDocument
                     entries.Add(("Length", new PdfReadNumber(data.Length.ToString(CultureInfo.InvariantCulture), isInteger: true)));
                     var sb = new StringBuilder();
                     PdfValueWriter.AppendDictionary(sb, entries, noReferences);
-                    _metadataObject = AddRawObject(Encoding.ASCII.GetBytes(sb.ToString()), data);
+                    _copiedMetadataBody = Encoding.ASCII.GetBytes(sb.ToString());
+                    _copiedMetadataStream = data;
+                    _metadataObject = AddRawObject(_copiedMetadataBody, data);
                 }
             }
         }
@@ -979,7 +1055,17 @@ public class PdfDocument
                 .Select(file => (file.Source, (IReadOnlyDictionary<int, int>)_importedObjects[file])));
         }
         CopyMetadata();
-        if (_metadataObject is not null) catalog.Metadata = new PdfIndirectReference(objectNumber: _metadataObject.ObjectNumber);
+        bool callerInfo = WriteInfo();
+        if (_metadataObject is not null)
+        {
+            // Copied XMP would contradict the caller's properties in readers that prefer it, so it is written only
+            // while the caller sets none (A-03); its object stays, emptied, so object numbers do not change.
+            _metadataObject.Body = callerInfo ? Encoding.ASCII.GetBytes("null") : _copiedMetadataBody!;
+            _metadataObject.StreamData = callerInfo ? null : _copiedMetadataStream;
+            if (!callerInfo) catalog.Metadata = new PdfIndirectReference(objectNumber: _metadataObject.ObjectNumber);
+        }
+        catalog.Language = _language;
+        catalog.DisplayDocTitle = Title is not null;
         _objects.Objects.First(o => o.ObjectNumber == 1).Content = catalog.ToString();
     }
 
@@ -1346,6 +1432,68 @@ public class PdfDocument
     #endregion
 
     #region Properties, Indexers
+
+    /// <summary>
+    /// Gets or sets the document's author (<c>/Author</c>), or null to write none. Text in any script is kept.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    public string? Author { get; set; }
+
+    /// <summary>
+    /// Gets or sets the date the document was created (<c>/CreationDate</c>), with its offset from UTC, or null to
+    /// write none.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    public DateTimeOffset? CreationDate { get; set; }
+
+    /// <summary>
+    /// Gets or sets the application that made the document's content (<c>/Creator</c>), or null to write none.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    public string? Creator { get; set; }
+
+    /// <summary>
+    /// Gets or sets the document's keywords (<c>/Keywords</c>), or null to write none.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    public string? Keywords { get; set; }
+
+    /// <summary>
+    /// Gets or sets the document's language as a BCP 47 tag such as <c>en-US</c>, <c>hi</c>, or <c>ar-EG</c>
+    /// (<c>/Lang</c>), which screen readers and text-to-speech use, or null to write none.
+    /// </summary>
+    /// <exception cref="ArgumentException">The value is not a BCP 47 language tag.</exception>
+    [AddedVersion("1.3.0")]
+    public string? Language
+    {
+        get => _language;
+        set
+        {
+            if (value is not null && !IsLanguageTag(value))
+                throw new ArgumentException($"\"{value}\" is not a BCP 47 language tag, such as en-US, hi, or ar-EG.", nameof(value));
+            _language = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the date the document was last changed (<c>/ModDate</c>), with its offset from UTC, or null to
+    /// write none.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    public DateTimeOffset? ModificationDate { get; set; }
+
+    /// <summary>
+    /// Gets or sets the document's subject (<c>/Subject</c>), or null to write none.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    public string? Subject { get; set; }
+
+    /// <summary>
+    /// Gets or sets the document's title (<c>/Title</c>), or null to write none. When set, viewers are asked to show it
+    /// in place of the file name (<c>/DisplayDocTitle</c>). Text in any script is kept.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    public string? Title { get; set; }
 
     /// <summary>
     /// Gets the body flow: content that stacks below the previous item and continues on new pages the library adds
