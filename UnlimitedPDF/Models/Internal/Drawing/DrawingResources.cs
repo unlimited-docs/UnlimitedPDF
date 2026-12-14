@@ -19,6 +19,33 @@ internal sealed class DrawingResources
     #region Public Methods
 
     /// <summary>
+    /// Returns the resource-dictionary entries of a page or pattern cell for its drawing resources and images: one
+    /// sub-dictionary per category, then <c>/XObject</c> for the images, each mapping a name to its object.
+    /// </summary>
+    /// <param name="entries">The named drawing resources, in order of first use.</param>
+    /// <param name="images">The images, in resource-name order (<c>/Im1</c>, <c>/Im2</c>, ...).</param>
+    /// <param name="objectFor">Returns the object number of a drawing resource.</param>
+    /// <param name="imageFor">Returns the object number of an image.</param>
+    /// <returns>Each category name without its slash and its sub-dictionary.</returns>
+    public static IEnumerable<(string Category, string Value)> Dictionaries(
+        IEnumerable<(string Name, DrawingResource Resource)> entries,
+        IReadOnlyList<PdfImageData> images,
+        Func<DrawingResource, int> objectFor,
+        Func<PdfImageData, int> imageFor)
+    {
+        foreach (var category in entries.GroupBy(e => e.Resource.Category).Where(g => g.Key is not null))
+        {
+            var named = category.Select(e => $"{e.Name} {new PdfIndirectReference(objectFor(e.Resource))}");
+            yield return (category.Key!, $"<< {string.Join(" ", named)} >>");
+        }
+        if (images.Count > 0)
+        {
+            var named = images.Select((image, i) => $"/Im{(i + 1).ToString(CultureInfo.InvariantCulture)} {new PdfIndirectReference(imageFor(image))}");
+            yield return ("XObject", $"<< {string.Join(" ", named)} >>");
+        }
+    }
+
+    /// <summary>
     /// Returns the name <paramref name="resource"/> has in this content, giving it one on first use.
     /// </summary>
     /// <param name="resource">The resource.</param>

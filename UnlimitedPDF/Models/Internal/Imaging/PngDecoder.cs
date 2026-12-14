@@ -79,26 +79,12 @@ internal static class PngDecoder
             }
         }
 
-        var colorEntries = new List<string>
-        {
-            $"/Width {header.Width}",
-            $"/Height {header.Height}",
-            $"/ColorSpace {converter.ColorSpace}",
-            "/BitsPerComponent 8",
-            "/Filter /FlateDecode"
-        };
+        var colorEntries = PdfImageData.FlateEntries(header.Width, header.Height, converter.ColorSpace);
 
         PdfImageData? softMask = null;
         if (converter.HasAlpha)
         {
-            var maskEntries = new List<string>
-            {
-                $"/Width {header.Width}",
-                $"/Height {header.Height}",
-                "/ColorSpace /DeviceGray",
-                "/BitsPerComponent 8",
-                "/Filter /FlateDecode"
-            };
+            var maskEntries = PdfImageData.FlateEntries(header.Width, header.Height, "/DeviceGray");
             softMask = new PdfImageData(header.Width, header.Height, maskEntries, alphaOutput.ToArray(), null, null);
         }
 

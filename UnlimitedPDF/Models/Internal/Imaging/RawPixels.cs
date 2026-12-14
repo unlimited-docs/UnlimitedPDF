@@ -51,23 +51,10 @@ internal static class RawPixels
         }
 
         PdfImageData? mask = hasAlpha
-            ? new PdfImageData(width, height, Entries(width, height, "/DeviceGray"), alphaOutput.ToArray(), null, null)
+            ? new PdfImageData(width, height, PdfImageData.FlateEntries(width, height, "/DeviceGray"), alphaOutput.ToArray(), null, null)
             : null;
-        return new PdfImageData(width, height, Entries(width, height, "/DeviceRGB"), colorOutput.ToArray(), null, null, mask);
+        return new PdfImageData(width, height, PdfImageData.FlateEntries(width, height, "/DeviceRGB"), colorOutput.ToArray(), null, null, mask);
     }
-
-    #endregion
-
-    #region Private Methods
-
-    private static List<string> Entries(int width, int height, string colorSpace) => new()
-    {
-        $"/Width {width}",
-        $"/Height {height}",
-        $"/ColorSpace {colorSpace}",
-        "/BitsPerComponent 8",
-        "/Filter /FlateDecode"
-    };
 
     #endregion
 

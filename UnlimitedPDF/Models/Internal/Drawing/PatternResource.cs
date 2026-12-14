@@ -37,17 +37,8 @@ internal sealed class PatternResource : DrawingResource
     /// <inheritdoc/>
     public override (string Dictionary, byte[]? Stream) Write(DrawingObjectWriter writer)
     {
-        var resources = new List<string>();
-        foreach (var category in _cell.Resources.GroupBy(e => e.Resource.Category).Where(g => g.Key is not null))
-        {
-            var entries = category.Select(e => $"{e.Name} {new PdfIndirectReference(writer.ObjectFor(e.Resource))}");
-            resources.Add($"/{category.Key} << {string.Join(" ", entries)} >>");
-        }
-        if (_cell.Images.Count > 0)
-        {
-            var entries = _cell.Images.Select((image, i) => $"/Im{(i + 1).ToString(CultureInfo.InvariantCulture)} {new PdfIndirectReference(writer.ImageFor(image))}");
-            resources.Add($"/XObject << {string.Join(" ", entries)} >>");
-        }
+        var resources = DrawingResources.Dictionaries(_cell.Resources, _cell.Images, writer.ObjectFor, writer.ImageFor)
+            .Select(d => $"/{d.Category} {d.Value}").ToList();
 
         string w = PdfNumber.Format(_width), h = PdfNumber.Format(_height);
         // PaintType 1 = the cell sets its own colours; TilingType 1 = constant spacing.

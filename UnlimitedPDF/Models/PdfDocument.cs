@@ -667,15 +667,10 @@ public class PdfDocument
     private PdfDictionary CreateResources(IReadOnlyList<PdfImageData> images, IReadOnlyCollection<StandardFont> fonts, IReadOnlyList<EmbeddedFace> faces, DrawingResources? drawing)
     {
         var resources = new PdfDictionary();
-        foreach (var category in (drawing?.Entries ?? Array.Empty<(string Name, DrawingResource Resource)>()).GroupBy(e => e.Resource.Category).Where(g => g.Key is not null))
+        var drawn = drawing?.Entries ?? Array.Empty<(string Name, DrawingResource Resource)>();
+        foreach (var (category, value) in DrawingResources.Dictionaries(drawn, images, r => _drawingObjects[r.Key], i => _imageObjects[i.ContentKey]))
         {
-            var entries = category.Select(e => $"{e.Name} {new PdfIndirectReference(_drawingObjects[e.Resource.Key])}");
-            resources.AddEntry(category.Key!, $"<< {string.Join(" ", entries)} >>");
-        }
-        if (images.Count > 0)
-        {
-            var entries = images.Select((image, i) => $"/Im{i + 1} {new PdfIndirectReference(_imageObjects[image.ContentKey])}");
-            resources.AddEntry("XObject", $"<< {string.Join(" ", entries)} >>");
+            resources.AddEntry(category, value);
         }
 
         var fontEntries = new[] { $"/F1 {new PdfIndirectReference(objectNumber: 3)}" }

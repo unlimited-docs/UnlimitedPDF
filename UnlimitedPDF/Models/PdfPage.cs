@@ -282,22 +282,9 @@ public class PdfPage
         EmbeddedFonts? fonts = null)
     {
         var sb = new StringBuilder();
-        var images = new List<PdfImageData>();
-        var names = new Dictionary<string, string>(StringComparer.Ordinal);
-
         // Identical images, on the page or in its tables, share one resource name and so one stored object.
-        string NameFor(PdfImageData image)
-        {
-            if (!names.TryGetValue(image.ContentKey, out var name))
-            {
-                images.Add(image);
-                name = $"/Im{images.Count}";
-                names[image.ContentKey] = name;
-            }
-            return name;
-        }
-
-        var sink = new PageDrawSink(NameFor, fonts);
+        var images = new ImageNames();
+        var sink = new PageDrawSink(images.Name, fonts);
         foreach (var (carriedTable, part) in carriedParts)
         {
             sb.Append(PdfTableRenderer.RenderPart(carriedTable, plans![carriedTable], part, sink));
@@ -320,7 +307,7 @@ public class PdfPage
             }
             else if (element is PdfImageElement image)
             {
-                sb.AppendLine(image.ToContent(NameFor(image.Image)));
+                sb.AppendLine(image.ToContent(images.Name(image.Image)));
             }
             else if (element is PdfTextElement text)
             {
@@ -337,7 +324,7 @@ public class PdfPage
             }
         }
         after?.Invoke(sb, sink);
-        return new PdfPageContent(TrimmedAscii(sb), images, sink);
+        return new PdfPageContent(TrimmedAscii(sb), images.Images, sink);
     }
 
     /// <summary>
