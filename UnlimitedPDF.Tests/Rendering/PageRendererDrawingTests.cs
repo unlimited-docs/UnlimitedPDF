@@ -146,9 +146,33 @@ public class PageRendererDrawingTests
 
         var svg = Svg(d => d.Fill(Square(), hatch));
 
-        // Page user space to SVG is [1 0 0 -1 0 792]; the fill has no transformation of its own, so the pattern's
+        // Page user space to SVG is [1 0 0 -1 0 841.89] on this A4 page; the fill has no transformation of its own, so the pattern's
         // transform is its matrix through the page and back: the identity.
         Assert.Contains("patternTransform=\"matrix(1 0 0 1 0 0)\"", svg);
+    }
+
+    [Fact]
+    public void A_pattern_filled_under_a_rotation_and_scale_keeps_only_its_own_placement()
+    {
+        // The pattern's /Matrix is its placement times the transformation at the fill, and the path is drawn under
+        // that transformation, so the SVG pattern keeps only the placement: on a top-left surface, the flip of its
+        // 10-point cell (review C-07; the identity case above does not reach the inverse of the transformation).
+        var hatch = new PdfTilingPattern(10, 10, cell => cell.Fill(new PdfPath().AddRectangle(0, 0, 5, 5), PdfColor.Black));
+        var document = new PdfDocument();
+        var drawing = document.AddPage().GetDrawing(PdfDrawingOrigin.TopLeft);
+        drawing.Rotate(30, 150, 400);
+        drawing.Scale(2, 3);
+        drawing.Fill(Square(), hatch);
+
+        var page = RenderTestFiles.RenderFirst(PdfPageReader.SaveBytes(document), null);
+
+        Assert.True(page.IsDrawn, page.Reason);
+        // The file holds the transformation to 6 decimals, so its inverse leaves a residue below 1e-5.
+        var match = Regex.Match(page.Svg!, "patternTransform=\"matrix\\(([^)]*)\\)\"");
+        Assert.True(match.Success, "the fill is a pattern");
+        double[] actual = match.Groups[1].Value.Split(' ').Select(n => double.Parse(n, CultureInfo.InvariantCulture)).ToArray();
+        double[] expected = { 1, 0, 0, -1, 0, 10 };
+        for (int i = 0; i < 6; i++) Assert.Equal(expected[i], actual[i], 1e-5);
     }
 
     [Fact]

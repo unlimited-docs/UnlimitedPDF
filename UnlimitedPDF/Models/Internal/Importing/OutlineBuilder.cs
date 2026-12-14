@@ -90,6 +90,15 @@ internal static class OutlineBuilder
         return objects;
     }
 
+    /// <summary>
+    /// Returns text as PDF text string bytes: printable ASCII as it is, anything else as UTF-16BE with a byte order
+    /// mark. Bookmark titles and the document information use it.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    public static byte[] TextBytes(string text) => text.All(c => c >= 0x20 && c < 0x7F)
+        ? Encoding.ASCII.GetBytes(text)
+        : new byte[] { 0xFE, 0xFF }.Concat(Encoding.BigEndianUnicode.GetBytes(text)).ToArray();
+
     #endregion
 
     #region Private Methods
@@ -179,11 +188,6 @@ internal static class OutlineBuilder
         PdfValueWriter.AppendHex(sb, bytes);
         return sb.ToString();
     }
-
-    // A caller or fallback title as PDF text bytes: ASCII as is, anything else as UTF-16BE with a byte-order mark.
-    private static byte[] TextBytes(string text) => text.All(c => c >= 0x20 && c < 0x7F)
-        ? Encoding.ASCII.GetBytes(text)
-        : new byte[] { 0xFE, 0xFF }.Concat(Encoding.BigEndianUnicode.GetBytes(text)).ToArray();
 
     private static byte[] TitleBytes(OutlineImport import, int position)
     {
