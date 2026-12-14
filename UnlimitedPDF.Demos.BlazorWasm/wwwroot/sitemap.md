@@ -16,6 +16,7 @@ Every page of [unlimitedpdf.dev](https://unlimitedpdf.dev/), the live demos of U
 - [Create PDF tables in C#](https://unlimitedpdf.dev/playground/create/tables): Column widths, colors, borders, padding, alignment, and row height rules.
 - [Add JPEG and PNG images to a PDF in C#](https://unlimitedpdf.dev/playground/create/images): Place JPEG and PNG images with fit modes, sizes, and inside table cells. Try your own image.
 - [PDF headers, footers, and page numbers in C#](https://unlimitedpdf.dev/playground/create/headers-and-footers): A report with a header and footer on every page, page numbers, first and last page settings, and content that flows onto new pages.
+- [Draw vector graphics on a PDF page in C#](https://unlimitedpdf.dev/playground/create/drawing): Draw paths, gradients, clipped pictures, transparency, patterns, and glyph runs on a page of any size.
 
 ## Merge PDFs
 

@@ -470,6 +470,16 @@
       "capturedOn": "2026-11-17"
     },
     {
+      "path": "originals/gallery/drawing.png",
+      "purpose": "Drawing card picture: first page of the PDF the demo generates with its default input, rendered by Windows.Data.Pdf",
+      "width": 1479,
+      "height": 1143,
+      "bytes": 120544,
+      "sha256": "0884026677f1eae88f20006dc4466b2f44f725c6cc5ff93f76a6f184fbcc573d",
+      "capturedFrom": "playground/create/drawing",
+      "capturedOn": "2026-12-14"
+    },
+    {
       "path": "originals/gallery/images.png",
       "purpose": "Images card picture: first page of the PDF the demo generates with its default input",
       "width": 1479,

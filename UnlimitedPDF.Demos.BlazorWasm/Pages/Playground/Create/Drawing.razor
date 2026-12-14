@@ -1,0 +1,65 @@
+@page "/playground/create/drawing"
+@inject SampleImageStore ImageStore
+@inject HttpClient Http
+
+<SamplePage @ref="_page" Demo="SampleCatalog.Drawing" Build="BuildAsync" OnReset="Reset">
+    <Inputs>
+        <CollapsibleSection Title="Page">
+            <div class="field-row">
+                <div class="field">
+                    <label for="page-width">Width (pt)</label>
+                    <input id="page-width" type="number" min="320" max="1440" class="form-control" @bind="_input.PageWidth" />
+                </div>
+                <div class="field">
+                    <label for="page-height">Height (pt)</label>
+                    <input id="page-height" type="number" min="320" max="1440" class="form-control" @bind="_input.PageHeight" />
+                </div>
+            </div>
+            <div class="field-hint">Any size from 320 to 1,440 points (1/72 inch). Positions are measured from the top-left corner.</div>
+        </CollapsibleSection>
+
+        <CollapsibleSection Title="Colours">
+            <div class="field-row">
+                <div class="field">
+                    <label for="start-color">Gradient start</label>
+                    <input id="start-color" type="color" class="form-control" @bind="_input.StartColor" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label for="end-color">Gradient end</label>
+                    <input id="end-color" type="color" class="form-control" @bind="_input.EndColor" @bind:event="oninput" />
+                </div>
+            </div>
+            <div class="field">
+                <label for="opacity">Circle opacity (%)</label>
+                <input id="opacity" type="number" min="0" max="100" class="form-control" @bind="_input.OpacityPercent" />
+            </div>
+        </CollapsibleSection>
+
+        <CollapsibleSection Title="Shapes">
+            <label class="check-field">
+                <input type="checkbox" @bind="_input.ClipToCircle" /> Clip the picture to a circle
+            </label>
+            <label class="check-field">
+                <input type="checkbox" @bind="_input.ShowPattern" /> Fill a strip with a hatch pattern
+            </label>
+        </CollapsibleSection>
+    </Inputs>
+</SamplePage>
+
+@code {
+    // Noto Sans, one of the fonts the site includes, downloaded once: the glyph run uses its glyph ids.
+    private static Task<IReadOnlyDictionary<FontScript, UploadedFont>>? _fonts;
+
+    private DrawingInput _input = new();
+    private SamplePage? _page;
+
+    private async Task<PdfDocument> BuildAsync()
+    {
+        var picture = await ImageStore.GetAsync("dock.jpg");
+        _fonts ??= BundledFonts.LoadAsync(Http, [FontScript.Latin]);
+        var fonts = await _fonts;
+        return DrawingSample.Build(_input, picture, fonts.TryGetValue(FontScript.Latin, out var latin) ? latin.Font : null);
+    }
+
+    private void Reset() => _input = new();
+}

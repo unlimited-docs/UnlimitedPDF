@@ -96,6 +96,10 @@ public class PageRendererCoverageTests
         return new[] { PdfPageReader.SaveBytes(document) };
     }
 
+    // The site's own Noto Sans, whose glyph ids the Drawing demo's glyph run uses (FD-016).
+    private static PdfFont NotoSans([System.Runtime.CompilerServices.CallerFilePath] string source = "") =>
+        PdfFont.FromFile(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "UnlimitedPDF.Demos.BlazorWasm", "wwwroot", "fonts", "NotoSans-Regular.ttf"));
+
     // Every image a demo names, as a small generated JPEG (PR-011).
     private static SampleImages Images()
     {
@@ -126,6 +130,7 @@ public class PageRendererCoverageTests
         yield return ("Tables", "", One(() => TablesSample.Build(new TablesInput())));
         yield return ("Images", "", One(() => ImagesSample.Build(new ImagesInput(), images["dock.jpg"])));
         yield return ("Headers and footers", "", One(() => HeadersFootersSample.Build(new HeadersFootersInput())));
+        yield return ("Drawing", "", One(() => DrawingSample.Build(new DrawingInput(), images["dock.jpg"], NotoSans())));
         yield return ("Join files", "", One(() =>
         {
             var input = new JoinFilesInput();

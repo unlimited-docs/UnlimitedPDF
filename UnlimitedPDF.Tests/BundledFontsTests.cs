@@ -145,6 +145,9 @@ public class BundledFontsTests
         Assert.Contains("foreach (var (script, font) in _bundled) _slots.TryAdd(script, font);", page, StringComparison.Ordinal);
         Assert.Contains("Loading the included fonts...", page, StringComparison.Ordinal);
 
+        // The Drawing demo loads only Noto Sans, for its glyph run.
+        Assert.Contains("BundledFonts.LoadAsync(Http, [FontScript.Latin])", DemosFile("Pages/Playground/Create/Drawing.razor"), StringComparison.Ordinal);
+
         // Right-to-left documents waits for them too; HTML to PDF loads only the right-to-left fonts, and only for HTML
         // that has their letters.
         string rightToLeft = DemosFile("Pages/Playground/Languages/RightToLeftDocuments.razor");
@@ -157,7 +160,7 @@ public class BundledFontsTests
             .Where(path => File.ReadAllText(path).Contains("BundledFonts.LoadAsync", StringComparison.Ordinal))
             .Select(Path.GetFileName)
             .Order(StringComparer.Ordinal);
-        Assert.Equal(["FontsAndLanguages.razor", "HtmlToPdf.razor", "RightToLeftDocuments.razor"], callers);
+        Assert.Equal(["Drawing.razor", "FontsAndLanguages.razor", "HtmlToPdf.razor", "RightToLeftDocuments.razor"], callers);
 
         // Nothing else on the site names the font folder, so the first visit downloads no font. The demos' console
         // programs (Programs/) name font addresses only in their setup steps: text the code tab shows, never fetched.
