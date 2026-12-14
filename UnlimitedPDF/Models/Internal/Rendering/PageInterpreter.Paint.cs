@@ -12,6 +12,9 @@ internal sealed partial class PageInterpreter
 {
     #region Fields and Constants
 
+    // Samples taken from a function that is not linear, per span between its bounds.
+    private const int CurveSamples = 8;
+
     // Graphics state entries that change nothing a screen preview shows: overprint, smoothness, flatness, halftones,
     // and the black generation and undercolour removal used when printing in CMYK.
     private static readonly HashSet<string> IgnoredStateEntries = new(StringComparer.Ordinal)
@@ -27,8 +30,15 @@ internal sealed partial class PageInterpreter
     // Tiling pattern cells already drawn into the definitions, by pattern stream.
     private readonly Dictionary<PdfReadStream, string> _patternCells = new(ReferenceEqualityComparer.Instance);
 
-    // Samples taken from a function that is not linear, per span between its bounds.
-    private const int CurveSamples = 8;
+    // How many cells a viewer draws for one tile of each drawn cell, counting the cells its own pattern paints draw:
+    // shared definitions keep the drawing small while nested patterns multiply the viewer's work (A06).
+    private readonly Dictionary<string, long> _cellCosts = new(StringComparer.Ordinal);
+
+    // Gradients already defined for shading patterns, by gradient and transformation, so repeated paints share one.
+    private readonly Dictionary<(RenderGradient Gradient, string Transform), string> _patternGradientIds = new();
+
+    // The cells the viewer draws for the current output: the page so far, or the cell being drawn.
+    private long _patternCost;
 
     private int _patternDepth;
     private int _softMaskDepth;
@@ -117,6 +127,7 @@ internal sealed partial class PageInterpreter
         if (mask.ContainsKey("TR") && _objects.Resolve(mask["TR"]) is not PdfReadName { Value: "Identity" })
             throw new PageRenderException("The page uses a soft mask transfer function, which this preview doesn't draw.");
         if (_softMaskDepth >= _limits.MaxSoftMaskDepth) throw new PageRenderException("The page nests soft masks too deeply.");
+        if (_state.SoftMask) throw new PageRenderException("The page replaces a soft mask that is in force, which this preview doesn't draw.");
 
         // The group is drawn with the current transformation and no transparency of its own.
         int start = _body.Length;
@@ -287,6 +298,9 @@ internal sealed partial class PageInterpreter
         _state = new RenderState { Ctm = RenderMatrix.Identity, BaseSpace = RenderMatrix.Identity };
         _region = box;
         _patternDepth++;
+        long outerCost = _patternCost;
+        _patternCost = 1;
+        long cost;
         try
         {
             AddSegment("M", box.X0, box.Y0);
@@ -302,6 +316,8 @@ internal sealed partial class PageInterpreter
         }
         finally
         {
+            cost = _patternCost;
+            _patternCost = outerCost;
             _patternDepth--;
             _region = outerRegion;
             _currentResources = outerResources;
@@ -312,6 +328,7 @@ internal sealed partial class PageInterpreter
         _body.Length = start;
         string id = NewId("t");
         _defs.Append("<g id=\"").Append(id).Append("\">").Append(content).Append("</g>");
+        _cellCosts[id] = cost;
         CheckOutput();
         return id;
     }
@@ -326,17 +343,30 @@ internal sealed partial class PageInterpreter
         if (pattern.Gradient is { } gradient)
         {
             if (gradient.IsEmpty) return null;
-            string gradientId = NewId("g");
-            AppendGradient(gradient, gradientId, transform);
+            var matrix = new StringBuilder();
+            SvgText.AppendMatrix(matrix, transform);
+            var key = (gradient, matrix.ToString());
+            if (!_patternGradientIds.TryGetValue(key, out string? gradientId))
+            {
+                gradientId = NewId("g");
+                AppendGradient(gradient, gradientId, transform);
+                _patternGradientIds[key] = gradientId;
+            }
             return gradientId;
         }
 
+        _patternCost = Math.Min(_patternCost + _cellCosts[pattern.CellId!], long.MaxValue / 2);
+        if (_patternCost > _limits.MaxPatternCells) throw new PageRenderException("The page's patterns repeat inside each other too often to draw.");
         string id = NewId("p");
         _defs.Append("<pattern id=\"").Append(id).Append("\" patternUnits=\"userSpaceOnUse\" x=\"").Append(SvgText.Number(pattern.Tile.X))
             .Append("\" y=\"").Append(SvgText.Number(pattern.Tile.Y)).Append("\" width=\"").Append(SvgText.Number(pattern.Tile.Width))
             .Append("\" height=\"").Append(SvgText.Number(pattern.Tile.Height)).Append("\" patternTransform=\"");
         SvgText.AppendMatrix(_defs, transform);
-        _defs.Append("\"><use href=\"#").Append(pattern.CellId).Append("\"/></pattern>");
+        // Without a view box, a pattern's content starts at the tile's corner, so the cell moves back by that corner.
+        _defs.Append("\"><use href=\"#").Append(pattern.CellId).Append('"');
+        if (pattern.Tile.X != 0 || pattern.Tile.Y != 0)
+            _defs.Append(" transform=\"translate(").Append(SvgText.Number(-pattern.Tile.X)).Append(' ').Append(SvgText.Number(-pattern.Tile.Y)).Append(")\"");
+        _defs.Append("/></pattern>");
         CheckOutput();
         return id;
     }

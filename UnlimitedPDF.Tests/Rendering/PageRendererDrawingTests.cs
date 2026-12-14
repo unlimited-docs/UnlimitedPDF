@@ -337,6 +337,101 @@ public class PageRendererDrawingTests
     }
 
     [Fact]
+    public void Patterns_that_multiply_inside_each_other_are_refused()
+    {
+        // Each cell paints the next pattern 16 times: the drawing stays small, but a viewer would draw 16^7 cells for
+        // one tile (review SEC-01). Two levels of the same fan-out are drawn.
+        static PdfTilingPattern Nest(int levels)
+        {
+            var pattern = new PdfTilingPattern(4, 4, cell => cell.Fill(new PdfPath().AddRectangle(0, 0, 1, 1), PdfColor.Black));
+            for (int level = 1; level < levels; level++)
+            {
+                var inner = pattern;
+                pattern = new PdfTilingPattern(4, 4, cell =>
+                {
+                    for (int i = 0; i < 16; i++) cell.Fill(new PdfPath().AddRectangle(0, 0, 4, 4), inner);
+                });
+            }
+            return pattern;
+        }
+
+        var deep = Render(d => d.Fill(Square(), Nest(8)));
+        Assert.False(deep.IsDrawn);
+        Assert.Contains("repeat inside each other too often", deep.Reason);
+        Assert.True(Render(d => d.Fill(Square(), Nest(2))).IsDrawn);
+    }
+
+    [Fact]
+    public void A_shading_pattern_painted_twice_is_defined_once()
+    {
+        // Each paint used to add its own gradient of up to 1,024 stops (review SEC-03).
+        var pdf = RenderTestFiles.OnePage("/Pattern cs /P1 scn 0 0 10 10 re f 20 0 10 10 re f", "<< /Pattern << /P1 5 0 R >> >>", new[]
+        {
+            (5, "<< /PatternType 2 /Shading << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 10 0] /Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> /Extend [true true] >> >>", (byte[]?)null),
+        });
+
+        var page = RenderTestFiles.RenderFirst(pdf);
+
+        Assert.True(page.IsDrawn, page.Reason);
+        Assert.Equal(1, page.Svg!.Split("<linearGradient").Length - 1);
+    }
+
+    [Fact]
+    public void A_tiling_cell_whose_box_does_not_start_at_the_origin_is_moved_to_the_tile()
+    {
+        // An SVG pattern's content starts at the tile's corner, so a cell boxed [-5 -5 5 5] moves back by (5, 5)
+        // (review C-01).
+        var pdf = RenderTestFiles.OnePage("/Pattern cs /P1 scn 0 0 100 100 re f", "<< /Pattern << /P1 5 0 R >> >>", new[]
+        {
+            (5, "/PatternType 1 /PaintType 1 /TilingType 1 /BBox [-5 -5 5 5] /XStep 10 /YStep 10", (byte[]?)Encoding.ASCII.GetBytes("0 0 1 rg -5 -5 10 10 re f")),
+        });
+
+        var page = RenderTestFiles.RenderFirst(pdf);
+
+        Assert.True(page.IsDrawn, page.Reason);
+        Assert.Contains("x=\"-5\" y=\"-5\" width=\"10\" height=\"10\"", page.Svg);
+        Assert.Contains("transform=\"translate(5 5)\"/></pattern>", page.Svg);
+        Assert.DoesNotContain("translate(", Svg(d => d.Fill(Square(), new PdfTilingPattern(10, 10, cell => cell.Fill(new PdfPath().AddRectangle(0, 0, 5, 5), PdfColor.Black)))));
+    }
+
+    [Fact]
+    public void A_soft_mask_set_while_another_is_in_force_is_refused()
+    {
+        // In PDF the second mask replaces the first; SVG masks would multiply (review C-03).
+        var pdf = RenderTestFiles.OnePage("q /G1 gs /G2 gs 0 0 10 10 re f Q", "<< /ExtGState << /G1 6 0 R /G2 6 0 R >> >>", new[]
+        {
+            (5, "/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Group << /S /Transparency >>", (byte[]?)Encoding.ASCII.GetBytes("1 g 0 0 10 10 re f")),
+            (6, "<< /Type /ExtGState /SMask << /Type /Mask /S /Luminosity /G 5 0 R >> >>", null),
+        });
+
+        Assert.Contains("replaces a soft mask", RenderTestFiles.RenderFirst(pdf).Reason);
+        Assert.True(RenderTestFiles.RenderFirst(RenderTestFiles.OnePage("q /G1 gs 0 0 10 10 re f Q q /G2 gs 0 0 10 10 re f Q", "<< /ExtGState << /G1 6 0 R /G2 6 0 R >> >>", new[]
+        {
+            (5, "/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Group << /S /Transparency >>", (byte[]?)Encoding.ASCII.GetBytes("1 g 0 0 10 10 re f")),
+            (6, "<< /Type /ExtGState /SMask << /Type /Mask /S /Luminosity /G 5 0 R >> >>", null),
+        })).IsDrawn);
+    }
+
+    [Fact]
+    public void Text_in_a_soft_mask_or_a_pattern_cell_is_not_a_line_of_the_page()
+    {
+        // Mask content is never seen, and a cell's text is drawn once per tile (review C-06).
+        const string font = "/Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >>";
+        var pdf = RenderTestFiles.OnePage("q /G1 gs /Pattern cs /P1 scn 0 0 10 10 re f Q BT /F1 12 Tf (Seen) Tj ET",
+            $"<< /ExtGState << /G1 6 0 R >> /Pattern << /P1 7 0 R >> {font} >>", new[]
+            {
+                (5, $"/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Group << /S /Transparency >> /Resources << {font} >>", (byte[]?)Encoding.ASCII.GetBytes("1 g BT /F1 12 Tf (Mask) Tj ET")),
+                (6, "<< /Type /ExtGState /SMask << /Type /Mask /S /Luminosity /G 5 0 R >> >>", null),
+                (7, $"/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] /XStep 10 /YStep 10 /Resources << {font} >>", (byte[]?)Encoding.ASCII.GetBytes("BT /F1 12 Tf (Cell) Tj ET")),
+            });
+
+        var page = RenderTestFiles.RenderFirst(pdf);
+
+        Assert.True(page.IsDrawn, page.Reason);
+        Assert.Equal(new[] { "Seen" }, page.TextLines);
+    }
+
+    [Fact]
     public void Device_colours_set_with_sc_are_drawn()
     {
         var svg = RenderTestFiles.RenderFirst(RenderTestFiles.OnePage("/DeviceRGB cs 0 0 1 sc 0 0 10 10 re f /DeviceCMYK CS 0 1 1 0 SC 0 0 10 10 re S")).Svg!;

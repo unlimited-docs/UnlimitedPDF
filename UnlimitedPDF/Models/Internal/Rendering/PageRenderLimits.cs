@@ -17,6 +17,11 @@ namespace UnlimitedPDF.Models.Internal.Rendering;
 /// <param name="MaxFonts">The most fonts read on a page.</param>
 /// <param name="MaxFontTextCharacters">The most characters the fonts' text maps on a page may hold together.</param>
 /// <param name="MaxGlyphComponents">The most composite glyph components expanded on a page.</param>
+/// <param name="MaxShadingStops">The most colour stops one shading may become.</param>
+/// <param name="MaxPatternDepth">The deepest nesting of tiling pattern cells.</param>
+/// <param name="MaxSoftMaskDepth">The deepest nesting of soft masks.</param>
+/// <param name="MaxPatternCells">The most pattern cells the page's pattern paints make a viewer draw per tile, counting
+/// the cells inside cells.</param>
 internal sealed record PageRenderLimits(
     int MaxOperators,
     int MaxPathSegments,
@@ -33,7 +38,8 @@ internal sealed record PageRenderLimits(
     int MaxGlyphComponents,
     int MaxShadingStops,
     int MaxPatternDepth,
-    int MaxSoftMaskDepth)
+    int MaxSoftMaskDepth,
+    long MaxPatternCells)
 {
     #region Properties, Indexers
 
@@ -57,7 +63,8 @@ internal sealed record PageRenderLimits(
         MaxGlyphComponents: 100_000,
         MaxShadingStops: 1024,
         MaxPatternDepth: 8,
-        MaxSoftMaskDepth: 8);
+        MaxSoftMaskDepth: 8,
+        MaxPatternCells: 100_000);
 
     #endregion
 }

@@ -125,8 +125,12 @@ internal sealed partial class PageInterpreter
             case "ET": // end text
                 RequireText(op);
                 _inText = false;
-                _textLines.Add(_line.ToString());
-                _textCharacters += _line.Length;
+                // Text in a soft mask is never seen, and a pattern cell's text is drawn once per tile: neither is a line.
+                if (_softMaskDepth == 0 && _patternDepth == 0)
+                {
+                    _textLines.Add(_line.ToString());
+                    _textCharacters += _line.Length;
+                }
                 _line.Clear();
                 return true;
 
