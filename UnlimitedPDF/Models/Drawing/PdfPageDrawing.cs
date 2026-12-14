@@ -248,7 +248,8 @@ public sealed class PdfPageDrawing
     /// <exception cref="ArgumentNullException"><paramref name="path"/> or <paramref name="pattern"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="rule"/> is not a defined value.</exception>
-    /// <exception cref="InvalidOperationException">The pattern is used inside its own cell.</exception>
+    /// <exception cref="InvalidOperationException">The pattern is used inside its own cell, or patterns nest more
+    /// than 8 deep.</exception>
     [AddedVersion("1.3.0")]
     [Description("Fills a path with a tiled cell or a tiled picture.")]
     public void Fill(PdfPath path, PdfPattern pattern, PdfFillRule rule = PdfFillRule.NonZero)
@@ -258,6 +259,7 @@ public sealed class PdfPageDrawing
         EnsureRule(rule);
 
         var cell = pattern.Cell();
+        DeepestPattern = Math.Max(DeepestPattern, pattern.Depth);
         var resource = new PatternResource(cell, pattern.Width, pattern.Height, Combine(pattern.Placement(Origin), _matrix, nameof(pattern)));
 
         Record((sb, sink) =>
@@ -483,11 +485,9 @@ public sealed class PdfPageDrawing
     #region Properties, Indexers
 
     /// <summary>
-    /// Gets where this surface measures from.
+    /// Gets the matrix from this surface's origin to the page's bottom-left origin.
     /// </summary>
-    [AddedVersion("1.3.0")]
-    [Description("Gets where this surface measures from.")]
-    public PdfDrawingOrigin Origin { get; }
+    internal PdfMatrix BaseMatrix => Origin == PdfDrawingOrigin.TopLeft ? new PdfMatrix(1, 0, 0, -1, 0, _pageHeight) : PdfMatrix.Identity;
 
     /// <summary>
     /// Gets the transform in force, from the surface's coordinates to the page's bottom-left coordinates.
@@ -497,11 +497,9 @@ public sealed class PdfPageDrawing
     public PdfMatrix CurrentTransform => _matrix;
 
     /// <summary>
-    /// Gets how deep the save stack is now.
+    /// Gets the deepest pattern this surface has filled with, in patterns (0 for none).
     /// </summary>
-    [AddedVersion("1.3.0")]
-    [Description("Gets how deep the save stack is now.")]
-    public int SaveDepth => _saved.Count;
+    internal int DeepestPattern { get; private set; }
 
     /// <summary>
     /// Gets whether this surface draws a pattern's cell rather than a page.
@@ -509,9 +507,18 @@ public sealed class PdfPageDrawing
     internal bool IsCell { get; }
 
     /// <summary>
-    /// Gets the matrix from this surface's origin to the page's bottom-left origin.
+    /// Gets where this surface measures from.
     /// </summary>
-    internal PdfMatrix BaseMatrix => Origin == PdfDrawingOrigin.TopLeft ? new PdfMatrix(1, 0, 0, -1, 0, _pageHeight) : PdfMatrix.Identity;
+    [AddedVersion("1.3.0")]
+    [Description("Gets where this surface measures from.")]
+    public PdfDrawingOrigin Origin { get; }
+
+    /// <summary>
+    /// Gets how deep the save stack is now.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets how deep the save stack is now.")]
+    public int SaveDepth => _saved.Count;
 
     #endregion
 }

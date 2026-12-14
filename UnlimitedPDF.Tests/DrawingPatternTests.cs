@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
 using UnlimitedPDF;
+using UnlimitedPDF.Models.Internal.Rendering;
+using UnlimitedPDF.Tests.Support;
 
 namespace UnlimitedPDF.Tests;
 
@@ -88,6 +90,46 @@ public class DrawingPatternTests
     }
 
     [Fact]
+    public void Patterns_nest_eight_deep_and_the_document_previews()
+    {
+        var document = new PdfDocument();
+        document.AddPage().Drawing.Fill(Square(), Nested(8));
+        var file = PdfFile.FromBytes(PdfPageReader.SaveBytes(document));
+
+        Assert.True(PdfPageRenderer.Render(file, 0, "t").IsDrawn);
+    }
+
+    [Theory]
+    [InlineData(9)]
+    [InlineData(1000)]
+    public void Patterns_nested_more_than_eight_deep_are_refused_at_the_call(int depth)
+    {
+        var document = new PdfDocument();
+        var drawing = document.AddPage().Drawing;
+
+        // A thousand levels would exhaust the stack drawing the cells if the depth were not checked first (A06).
+        var error = Assert.Throws<InvalidOperationException>(() => drawing.Fill(Square(), Nested(depth)));
+        Assert.Contains("at most 8 deep", error.Message);
+        Assert.Empty(PdfStructureChecker.Check(PdfPageReader.SaveBytes(document)));
+    }
+
+    [Fact]
+    public void A_pattern_that_uses_finished_patterns_eight_deep_is_refused()
+    {
+        var drawing = new PdfDocument().AddPage().Drawing;
+        PdfPattern pattern = Hatch();
+        for (int level = 2; level <= 8; level++)
+        {
+            var inner = pattern;
+            pattern = new PdfTilingPattern(4, 4, cell => cell.Fill(new PdfPath().AddRectangle(0, 0, 2, 2), inner));
+            drawing.Fill(Square(), pattern);
+        }
+
+        var deepest = pattern;
+        Assert.Throws<InvalidOperationException>(() => drawing.Fill(Square(), new PdfTilingPattern(4, 4, cell => cell.Fill(new PdfPath().AddRectangle(0, 0, 2, 2), deepest))));
+    }
+
+    [Fact]
     public void A_pattern_may_use_another_pattern_in_its_cell()
     {
         var inner = Hatch();
@@ -168,6 +210,11 @@ public class DrawingPatternTests
 
     private static PdfTilingPattern Hatch() =>
         new(10, 10, cell => cell.Stroke(new PdfPath().MoveTo(0, 0).LineTo(10, 10), PdfColor.Black));
+
+    // A pattern whose cell fills with a pattern, and so on, depth patterns in all; each cell is drawn when first used.
+    private static PdfPattern Nested(int depth) => depth == 1
+        ? Hatch()
+        : new PdfTilingPattern(4, 4, cell => cell.Fill(new PdfPath().AddRectangle(0, 0, 2, 2), Nested(depth - 1)));
 
     private static PdfPath Square() => new PdfPath().AddRectangle(10, 10, 50, 50);
 
