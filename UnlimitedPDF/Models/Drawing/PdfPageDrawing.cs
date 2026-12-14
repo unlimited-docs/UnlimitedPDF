@@ -69,21 +69,25 @@ public sealed class PdfPageDrawing
     /// </summary>
     /// <param name="path">The path.</param>
     /// <param name="color">The colour, each channel from 0 to 1.</param>
+    /// <param name="opacity">The opacity from 0 (invisible) to 1 (opaque); it multiplies with what is below.</param>
     /// <param name="rule">How overlapping subpaths decide what is inside.</param>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> or <paramref name="color"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A colour channel is outside 0 to 1, or <paramref name="rule"/>
-    /// is not a defined value.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A colour channel or the opacity is outside 0 to 1, or
+    /// <paramref name="rule"/> is not a defined value.</exception>
     [AddedVersion("1.3.0")]
-    [Description("Fills a path with a colour.")]
-    public void Fill(PdfPath path, PdfColor color, PdfFillRule rule = PdfFillRule.NonZero)
+    [Description("Fills a path with a colour at an opacity.")]
+    public void Fill(PdfPath path, PdfColor color, double opacity = 1, PdfFillRule rule = PdfFillRule.NonZero)
     {
         var segments = Segments(path);
         EnsureColor(color, nameof(color));
+        EnsureOpacity(opacity, nameof(opacity));
         EnsureRule(rule);
+        var state = GraphicsStateResource.For(opacity, 1);
 
-        Record((sb, _) =>
+        Record((sb, context) =>
         {
+            GraphicsStateResource.Append(sb, context, state);
             DrawingSyntax.AppendColor(sb, color, stroke: false);
             DrawingSyntax.AppendPath(sb, segments);
             sb.Append(rule == PdfFillRule.EvenOdd ? "f*\n" : "f\n"); // f = fill non-zero, f* = fill even-odd
@@ -97,23 +101,29 @@ public sealed class PdfPageDrawing
     /// <param name="fillColor">The fill colour, each channel from 0 to 1.</param>
     /// <param name="strokeColor">The stroke colour, each channel from 0 to 1.</param>
     /// <param name="style">The stroke style, or null for a solid line one point wide.</param>
+    /// <param name="fillOpacity">The fill opacity from 0 to 1.</param>
+    /// <param name="strokeOpacity">The stroke opacity from 0 to 1.</param>
     /// <param name="rule">How overlapping subpaths decide what is inside.</param>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> or a colour is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A colour channel is outside 0 to 1, or <paramref name="rule"/>
-    /// is not a defined value.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A colour channel or an opacity is outside 0 to 1, or
+    /// <paramref name="rule"/> is not a defined value.</exception>
     [AddedVersion("1.3.0")]
-    [Description("Fills a path with one colour and strokes it with another.")]
-    public void FillAndStroke(PdfPath path, PdfColor fillColor, PdfColor strokeColor, PdfStrokeStyle? style = null, PdfFillRule rule = PdfFillRule.NonZero)
+    [Description("Fills a path with one colour and strokes it with another, each at its own opacity.")]
+    public void FillAndStroke(PdfPath path, PdfColor fillColor, PdfColor strokeColor, PdfStrokeStyle? style = null, double fillOpacity = 1, double strokeOpacity = 1, PdfFillRule rule = PdfFillRule.NonZero)
     {
         var segments = Segments(path);
         EnsureColor(fillColor, nameof(fillColor));
         EnsureColor(strokeColor, nameof(strokeColor));
+        EnsureOpacity(fillOpacity, nameof(fillOpacity));
+        EnsureOpacity(strokeOpacity, nameof(strokeOpacity));
         EnsureRule(rule);
         var stroke = (style ?? new PdfStrokeStyle()).Clone();
+        var state = GraphicsStateResource.For(fillOpacity, strokeOpacity);
 
-        Record((sb, _) =>
+        Record((sb, context) =>
         {
+            GraphicsStateResource.Append(sb, context, state);
             DrawingSyntax.AppendColor(sb, fillColor, stroke: false);
             DrawingSyntax.AppendColor(sb, strokeColor, stroke: true);
             DrawingSyntax.AppendStrokeStyle(sb, stroke);
@@ -178,19 +188,23 @@ public sealed class PdfPageDrawing
     /// <param name="path">The path.</param>
     /// <param name="color">The colour, each channel from 0 to 1.</param>
     /// <param name="style">The stroke style, or null for a solid line one point wide.</param>
+    /// <param name="opacity">The opacity from 0 (invisible) to 1 (opaque); it multiplies with what is below.</param>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> or <paramref name="color"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A colour channel is outside 0 to 1.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A colour channel or the opacity is outside 0 to 1.</exception>
     [AddedVersion("1.3.0")]
-    [Description("Strokes a path with a colour.")]
-    public void Stroke(PdfPath path, PdfColor color, PdfStrokeStyle? style = null)
+    [Description("Strokes a path with a colour at an opacity.")]
+    public void Stroke(PdfPath path, PdfColor color, PdfStrokeStyle? style = null, double opacity = 1)
     {
         var segments = Segments(path);
         EnsureColor(color, nameof(color));
+        EnsureOpacity(opacity, nameof(opacity));
         var stroke = (style ?? new PdfStrokeStyle()).Clone();
+        var state = GraphicsStateResource.For(1, opacity);
 
-        Record((sb, _) =>
+        Record((sb, context) =>
         {
+            GraphicsStateResource.Append(sb, context, state);
             DrawingSyntax.AppendColor(sb, color, stroke: true);
             DrawingSyntax.AppendStrokeStyle(sb, stroke);
             DrawingSyntax.AppendPath(sb, segments);
@@ -231,6 +245,15 @@ public sealed class PdfPageDrawing
             if (double.IsNaN(channel) || channel < 0 || channel > 1)
                 throw new ArgumentOutOfRangeException(paramName, channel, "Each colour channel must be a number from 0 to 1.");
         }
+    }
+
+    /// <summary>
+    /// Checks that <paramref name="opacity"/> is a number from 0 to 1.
+    /// </summary>
+    internal static void EnsureOpacity(double opacity, string paramName)
+    {
+        if (double.IsNaN(opacity) || opacity < 0 || opacity > 1)
+            throw new ArgumentOutOfRangeException(paramName, opacity, "The opacity must be a number from 0 to 1.");
     }
 
     /// <summary>

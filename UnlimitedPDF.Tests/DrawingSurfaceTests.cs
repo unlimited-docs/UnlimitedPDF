@@ -33,8 +33,8 @@ public class DrawingSurfaceTests
         var (document, page) = Page();
         var star = Star();
 
-        page.Drawing.Fill(star, PdfColor.Black, PdfFillRule.NonZero);
-        page.Drawing.Fill(star, PdfColor.Black, PdfFillRule.EvenOdd);
+        page.Drawing.Fill(star, PdfColor.Black, rule: PdfFillRule.NonZero);
+        page.Drawing.Fill(star, PdfColor.Black, rule: PdfFillRule.EvenOdd);
 
         string content = Content(document);
         Assert.Contains("\nf\nQ", content);
@@ -298,7 +298,7 @@ public class DrawingSurfaceTests
         yield return Call(d => d.Fill(square, null!), typeof(ArgumentNullException), "color");
         yield return Call(d => d.Fill(square, new PdfColor(1.5, 0, 0)), typeof(ArgumentOutOfRangeException), "color");
         yield return Call(d => d.Fill(square, new PdfColor(double.NaN, 0, 0)), typeof(ArgumentOutOfRangeException), "color");
-        yield return Call(d => d.Fill(square, PdfColor.Black, (PdfFillRule)7), typeof(ArgumentOutOfRangeException), "rule");
+        yield return Call(d => d.Fill(square, PdfColor.Black, rule: (PdfFillRule)7), typeof(ArgumentOutOfRangeException), "rule");
         yield return Call(d => d.Stroke(square, new PdfColor(0, -0.1, 0)), typeof(ArgumentOutOfRangeException), "color");
         yield return Call(d => d.FillAndStroke(square, PdfColor.Black, new PdfColor(0, 0, 2)), typeof(ArgumentOutOfRangeException), "strokeColor");
         yield return Call(d => d.Clip(new PdfPath()), typeof(ArgumentException), "path");

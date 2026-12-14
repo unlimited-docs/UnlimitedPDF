@@ -5,6 +5,7 @@ public class PdfDocument
     #region Fields and Constants
 
     private readonly PdfHeader _fileHeader;
+    private readonly Dictionary<string, int> _drawingObjects = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _imageObjects = new(StringComparer.Ordinal);
     private readonly Dictionary<PdfFile, Dictionary<int, int>> _importedObjects = new();
     private readonly List<PageImport> _imports = new();
@@ -581,9 +582,14 @@ public class PdfDocument
     // pages with HTML text also map their standard fonts (WR-038). A page must name each font its content uses: viewers
     // built on Apple's PDF engine (every browser on iPhone and iPad) skip text whose font isn't in the page's resources,
     // where desktop viewers quietly fall back to a default font (QF-26111305).
-    private PdfDictionary CreateResources(IReadOnlyList<PdfImageData> images, IReadOnlyCollection<StandardFont> fonts, IReadOnlyList<EmbeddedFace> faces)
+    private PdfDictionary CreateResources(IReadOnlyList<PdfImageData> images, IReadOnlyCollection<StandardFont> fonts, IReadOnlyList<EmbeddedFace> faces, DrawingResources? drawing = null)
     {
         var resources = new PdfDictionary();
+        foreach (var category in (drawing?.Entries ?? Array.Empty<(string Name, DrawingResource Resource)>()).GroupBy(e => e.Resource.Category).Where(g => g.Key is not null))
+        {
+            var entries = category.Select(e => $"{e.Name} {new PdfIndirectReference(_drawingObjects[e.Resource.Key])}");
+            resources.AddEntry(category.Key!, $"<< {string.Join(" ", entries)} >>");
+        }
         if (images.Count > 0)
         {
             var entries = images.Select((image, i) => $"/Im{i + 1} {new PdfIndirectReference(_imageObjects[image.ContentKey])}");
@@ -860,6 +866,15 @@ public class PdfDocument
         // Caller fonts: one set of objects per face, holding the glyphs every page of this save draws (WR-039).
         RegisterEmbeddedFonts(sinks);
 
+        // Drawing surface resources: each distinct graphics state, shading, pattern, and mask is stored once (WR-043).
+        foreach (var sink in sinks)
+        {
+            foreach (var (_, resource) in sink?.Drawing.Entries ?? Array.Empty<(string, DrawingResource)>())
+            {
+                RegisterDrawing(resource);
+            }
+        }
+
         // Where each element id first appears, for links that jump to it (WR-038).
         var targets = new Dictionary<string, (int PageObject, double X, double Y)>(StringComparer.Ordinal);
         for (int i = 0; i < visible.Count; i++)
@@ -876,7 +891,7 @@ public class PdfDocument
             var entry = visible[i];
             if (entry.Builder is null || contents[i] is not { } content) continue;
             entry.Builder.CommitContent(content.Data, CompressStreams);
-            entry.Page!.Resources = CreateResources(content.Images, sinks[i]?.Fonts ?? Array.Empty<StandardFont>(), sinks[i]?.Faces ?? Array.Empty<EmbeddedFace>());
+            entry.Page!.Resources = CreateResources(content.Images, sinks[i]?.Fonts ?? Array.Empty<StandardFont>(), sinks[i]?.Faces ?? Array.Empty<EmbeddedFace>(), sinks[i]?.Drawing);
             entry.Page.Annots = sinks[i] is { Links.Count: > 0 } sink
                 ? LinkAnnotations.Syntax(sink.Links, id => targets.TryGetValue(id, out var target) ? target : null)
                 : null;
@@ -897,6 +912,7 @@ public class PdfDocument
         foreach (var obj in _objects.Objects)
         {
             if (obj is PdfRawObject raw) raw.ApplyCompression(CompressStreams);
+            else if (obj is DrawingStreamObject drawn) drawn.ApplyCompression(CompressStreams);
         }
 
         // The output declares the highest version among the imported files, and at least 1.7 (WR-036).
@@ -1024,6 +1040,32 @@ public class PdfDocument
 
     // Appends the image, and its mask unless an identical mask is already stored, as new objects numbered after every
     // existing object, keeping object numbers contiguous in body order as the xref table requires (WR-002).
+    // Stores a drawing resource once per document, with the resources and images it refers to (WR-043). Its object
+    // number is taken before it writes itself, so resources that refer to each other get numbers in a stable order.
+    private int RegisterDrawing(DrawingResource resource)
+    {
+        if (_drawingObjects.TryGetValue(resource.Key, out int known)) return known;
+
+        int number = _objects.Objects.Max(o => o.ObjectNumber) + 1;
+        var placeholder = new PdfObject(number, string.Empty);
+        _objects.AddObject(placeholder);
+        _drawingObjects[resource.Key] = number;
+
+        var writer = new DrawingObjectWriter(
+            RegisterDrawing,
+            image =>
+            {
+                RegisterImage(image);
+                return _imageObjects[image.ContentKey];
+            },
+            face => face.Objects![0]);
+        var (dictionary, stream) = resource.Write(writer);
+        int index = _objects.Objects.IndexOf(placeholder);
+        if (stream is null) placeholder.Content = dictionary;
+        else _objects.Objects[index] = new DrawingStreamObject(number, dictionary, stream);
+        return number;
+    }
+
     private void RegisterImage(PdfImageData image)
     {
         if (_imageObjects.ContainsKey(image.ContentKey)) return;

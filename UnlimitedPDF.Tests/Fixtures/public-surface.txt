@@ -349,13 +349,13 @@ sealed class UnlimitedPDF.PdfPageDrawing
   UnlimitedPDF.PdfDrawingOrigin Origin { public get }
   UnlimitedPDF.PdfMatrix CurrentTransform { public get }
   public System.Void Clip(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfFillRule rule = 0)
-  public System.Void Fill(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfColor color, UnlimitedPDF.PdfFillRule rule = 0)
-  public System.Void FillAndStroke(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfColor fillColor, UnlimitedPDF.PdfColor strokeColor, UnlimitedPDF.PdfStrokeStyle? style = null, UnlimitedPDF.PdfFillRule rule = 0)
+  public System.Void Fill(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfColor color, System.Double opacity = 1, UnlimitedPDF.PdfFillRule rule = 0)
+  public System.Void FillAndStroke(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfColor fillColor, UnlimitedPDF.PdfColor strokeColor, UnlimitedPDF.PdfStrokeStyle? style = null, System.Double fillOpacity = 1, System.Double strokeOpacity = 1, UnlimitedPDF.PdfFillRule rule = 0)
   public System.Void Restore()
   public System.Void Rotate(System.Double degrees, System.Double centerX = 0, System.Double centerY = 0)
   public System.Void Save()
   public System.Void Scale(System.Double scaleX, System.Double scaleY)
-  public System.Void Stroke(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfColor color, UnlimitedPDF.PdfStrokeStyle? style = null)
+  public System.Void Stroke(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfColor color, UnlimitedPDF.PdfStrokeStyle? style = null, System.Double opacity = 1)
   public System.Void Transform(UnlimitedPDF.PdfMatrix matrix)
   public System.Void Translate(System.Double x, System.Double y)
 sealed class UnlimitedPDF.PdfPageInfo
