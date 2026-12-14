@@ -116,6 +116,9 @@ class UnlimitedPDF.PdfDocument
   public UnlimitedPDF.PdfPage AddPage(System.Double width, System.Double height)
   public UnlimitedPDF.PdfPageSettings AddPageSettings(System.Int32 pageNumber)
   public UnlimitedPDF.PdfPageSettings AddPageSettings(UnlimitedPDF.PdfPageTarget target)
+enum UnlimitedPDF.PdfDrawingOrigin : Int32, System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+  BottomLeft = 0
+  TopLeft = 1
 sealed class UnlimitedPDF.PdfFile
   System.Int32 PageCount { public get }
   System.String? Title { public get }
@@ -141,6 +144,9 @@ sealed class UnlimitedPDF.PdfFileLoadOptions
   System.Nullable<System.Int64> MaxFileSize { public get; public set }
   System.Nullable<System.Int64> MaxStreamSize { public get; public set }
   public .ctor()
+enum UnlimitedPDF.PdfFillRule : Int32, System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+  EvenOdd = 1
+  NonZero = 0
 sealed class UnlimitedPDF.PdfFlowBlock
   public System.Void AddImage(UnlimitedPDF.PdfImage image, System.Nullable<System.Double> width = null, System.Nullable<System.Double> height = null, System.Double spacing = 0, System.Double x = 0, UnlimitedPDF.PdfImagePlacementOptions? options = null)
   public System.Void AddRectangle(System.Double width, System.Double height, UnlimitedPDF.PdfColor color, System.Double spacing = 0, System.Double x = 0)
@@ -277,6 +283,32 @@ sealed class UnlimitedPDF.PdfImageLoadOptions
 sealed class UnlimitedPDF.PdfImagePlacementOptions
   UnlimitedPDF.PdfImageFit Fit { public get; public set }
   public .ctor()
+enum UnlimitedPDF.PdfLineCap : Int32, System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+  Butt = 0
+  Round = 1
+  Square = 2
+enum UnlimitedPDF.PdfLineJoin : Int32, System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+  Bevel = 2
+  Miter = 0
+  Round = 1
+struct UnlimitedPDF.PdfMatrix : System.IEquatable<UnlimitedPDF.PdfMatrix>
+  System.Double A { public get }
+  System.Double B { public get }
+  System.Double C { public get }
+  System.Double D { public get }
+  System.Double E { public get }
+  System.Double F { public get }
+  public .ctor(System.Double a, System.Double b, System.Double c, System.Double d, System.Double e, System.Double f)
+  public System.Boolean Equals(UnlimitedPDF.PdfMatrix other)
+  public System.ValueTuple<System.Double, System.Double> TransformPoint(System.Double x, System.Double y)
+  public UnlimitedPDF.PdfMatrix Then(UnlimitedPDF.PdfMatrix next)
+  public override System.Boolean Equals(System.Object? obj)
+  public override System.Int32 GetHashCode()
+  public override System.String ToString()
+  public static UnlimitedPDF.PdfMatrix CreateRotation(System.Double degrees, System.Double centerX = 0, System.Double centerY = 0)
+  public static UnlimitedPDF.PdfMatrix CreateScale(System.Double scaleX, System.Double scaleY)
+  public static UnlimitedPDF.PdfMatrix CreateTranslation(System.Double x, System.Double y)
+  static UnlimitedPDF.PdfMatrix Identity { public get }
 static class UnlimitedPDF.PdfOperations
   public static System.Collections.Generic.IReadOnlyList<UnlimitedPDF.PdfSplitPart> Split(UnlimitedPDF.PdfFile file, System.Collections.Generic.IEnumerable<UnlimitedPDF.PdfPageRange> ranges, System.Func<UnlimitedPDF.PdfSplitPart, System.IO.Stream> openPart)
   public static System.Collections.Generic.IReadOnlyList<UnlimitedPDF.PdfSplitPart> Split(UnlimitedPDF.PdfFile file, System.Collections.Generic.IEnumerable<UnlimitedPDF.PdfPageRange> ranges, System.String outputFolder)
@@ -303,13 +335,29 @@ static class UnlimitedPDF.PdfOperations
   public static System.Void Remove(UnlimitedPDF.PdfFile file, System.Collections.Generic.IEnumerable<UnlimitedPDF.PdfPageRange> ranges, System.IO.Stream output)
   public static System.Void Remove(UnlimitedPDF.PdfFile file, System.Collections.Generic.IEnumerable<UnlimitedPDF.PdfPageRange> ranges, System.String outputPath)
 class UnlimitedPDF.PdfPage
+  UnlimitedPDF.PdfPageDrawing Drawing { public get }
   public System.Void AddImage(UnlimitedPDF.PdfImage image, System.Double x, System.Double y, System.Nullable<System.Double> width = null, System.Nullable<System.Double> height = null, UnlimitedPDF.PdfImagePlacementOptions? options = null)
   public System.Void AddRectangle(System.Double x, System.Double y, System.Double width, System.Double height, UnlimitedPDF.PdfColor color)
   public System.Void AddText(System.String text, System.Double x, System.Double y, System.Double fontSize = 12)
   public System.Void AddText(System.String text, System.Double x, System.Double y, UnlimitedPDF.PdfTextOptions options, System.Double fontSize = 12)
   public System.Void AddText(System.String text, UnlimitedPDF.PdfFont font, System.Double x, System.Double y, System.Double fontSize = 12)
   public System.Void AddText(System.String text, UnlimitedPDF.PdfFont font, System.Double x, System.Double y, UnlimitedPDF.PdfTextOptions options, System.Double fontSize = 12)
+  public UnlimitedPDF.PdfPageDrawing GetDrawing(UnlimitedPDF.PdfDrawingOrigin origin)
   public UnlimitedPDF.PdfTable AddTable(System.Double x, System.Double y, System.Double width)
+sealed class UnlimitedPDF.PdfPageDrawing
+  System.Int32 SaveDepth { public get }
+  UnlimitedPDF.PdfDrawingOrigin Origin { public get }
+  UnlimitedPDF.PdfMatrix CurrentTransform { public get }
+  public System.Void Clip(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfFillRule rule = 0)
+  public System.Void Fill(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfColor color, UnlimitedPDF.PdfFillRule rule = 0)
+  public System.Void FillAndStroke(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfColor fillColor, UnlimitedPDF.PdfColor strokeColor, UnlimitedPDF.PdfStrokeStyle? style = null, UnlimitedPDF.PdfFillRule rule = 0)
+  public System.Void Restore()
+  public System.Void Rotate(System.Double degrees, System.Double centerX = 0, System.Double centerY = 0)
+  public System.Void Save()
+  public System.Void Scale(System.Double scaleX, System.Double scaleY)
+  public System.Void Stroke(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfColor color, UnlimitedPDF.PdfStrokeStyle? style = null)
+  public System.Void Transform(UnlimitedPDF.PdfMatrix matrix)
+  public System.Void Translate(System.Double x, System.Double y)
 sealed class UnlimitedPDF.PdfPageInfo
   System.Boolean IsFirst { public get }
   System.Boolean IsLast { public get }
@@ -356,6 +404,15 @@ enum UnlimitedPDF.PdfPageTarget : Int32, System.IComparable, System.IConvertible
   First = 0
   Last = 1
   Odd = 2
+sealed class UnlimitedPDF.PdfPath
+  System.Boolean IsEmpty { public get }
+  public .ctor()
+  public UnlimitedPDF.PdfPath AddEllipse(System.Double x, System.Double y, System.Double width, System.Double height)
+  public UnlimitedPDF.PdfPath AddRectangle(System.Double x, System.Double y, System.Double width, System.Double height)
+  public UnlimitedPDF.PdfPath Close()
+  public UnlimitedPDF.PdfPath CurveTo(System.Double x1, System.Double y1, System.Double x2, System.Double y2, System.Double x, System.Double y)
+  public UnlimitedPDF.PdfPath LineTo(System.Double x, System.Double y)
+  public UnlimitedPDF.PdfPath MoveTo(System.Double x, System.Double y)
 class UnlimitedPDF.PdfRow
   System.Collections.Generic.IReadOnlyList<UnlimitedPDF.PdfCell> Cells { public get }
   System.Int32 Index { public get }
@@ -384,6 +441,14 @@ sealed class UnlimitedPDF.PdfSplitPart
   System.Int32 LastPage { public get }
   System.Int32 Number { public get }
   System.String FileName { public get }
+sealed class UnlimitedPDF.PdfStrokeStyle
+  System.Collections.Generic.IReadOnlyList<System.Double>? Dash { public get; public set }
+  System.Double DashPhase { public get; public set }
+  System.Double MiterLimit { public get; public set }
+  System.Double Width { public get; public set }
+  UnlimitedPDF.PdfLineCap Cap { public get; public set }
+  UnlimitedPDF.PdfLineJoin Join { public get; public set }
+  public .ctor()
 class UnlimitedPDF.PdfTable
   System.Boolean RepeatHeaderRows { public get; public set }
   System.Collections.Generic.IReadOnlyList<UnlimitedPDF.PdfColumn> Columns { public get }

@@ -84,6 +84,8 @@ internal sealed class PageDrawSink
     /// <summary>
     /// Gets the standard fonts the page uses, in resource-name order.
     /// </summary>
+    public DrawingResources Drawing { get; } = new();
+
     public EmbeddedFonts EmbeddedFonts { get; }
 
     /// <summary>

@@ -3,6 +3,7 @@ global using System.Globalization;
 global using System.Text;
 global using UnlimitedPDF.Models.Internal;
 global using UnlimitedPDF.Models.Internal.Attributes;
+global using UnlimitedPDF.Models.Internal.Drawing;
 global using UnlimitedPDF.Models.Internal.Fonts;
 global using UnlimitedPDF.Models.Internal.Html.Drawing;
 global using UnlimitedPDF.Models.Internal.Html.Layout;

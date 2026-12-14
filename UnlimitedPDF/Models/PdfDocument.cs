@@ -573,7 +573,7 @@ public class PdfDocument
         _objects.AddObject(contentStream);
 
         // Keep the page so its dictionary can be rewritten at save (resources are only known then).
-        var builder = new PdfPage(contentStream, pageNumber, continuationIndex);
+        var builder = new PdfPage(contentStream, pageNumber, continuationIndex, size);
         return new PageEntry(builder, pageInternal, pageObject, size);
     }
 

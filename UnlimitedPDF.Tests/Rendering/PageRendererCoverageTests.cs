@@ -75,9 +75,13 @@ public class PageRendererCoverageTests
     public void The_public_surface_matches_the_recorded_one()
     {
         // The renderer is internal (AC-08): any change here is a deliberate public API change, recorded with it.
+        string actual = PublicSurface.Describe(typeof(PdfDocument).Assembly);
+
+        // A deliberate API change rewrites the record with UNLIMITEDPDF_CAPTURE_SURFACE=1; review its diff before commit.
+        if (Environment.GetEnvironmentVariable("UNLIMITEDPDF_CAPTURE_SURFACE") == "1") File.WriteAllText(SurfaceFile(), actual + "\n");
         string expected = File.ReadAllText(SurfaceFile()).Replace("\r\n", "\n").TrimEnd();
 
-        Assert.Equal(expected, PublicSurface.Describe(typeof(PdfDocument).Assembly));
+        Assert.Equal(expected, actual);
     }
 
     #endregion

@@ -12,16 +12,18 @@ public class PdfPage
     private readonly List<object> _contentElements = new();
     private readonly PdfPageContentStream _contentStream;
     private readonly int _pageNumber;
+    private PdfPageDrawing? _drawing;
 
     #endregion
 
     #region Constructors and Finalizers
 
-    internal PdfPage(PdfPageContentStream contentStream, int pageNumber = 1, int continuationIndex = 0)
+    internal PdfPage(PdfPageContentStream contentStream, int pageNumber = 1, int continuationIndex = 0, PageDimensions? size = null)
     {
         _contentStream = contentStream;
         _pageNumber = pageNumber;
         ContinuationIndex = continuationIndex;
+        Size = size ?? PageDimensions.From(PdfPageSize.A4);
     }
 
     #endregion
@@ -198,9 +200,26 @@ public class PdfPage
     public void AddText(string text, PdfFont font, double x, double y, PdfTextOptions options, double fontSize = 12) =>
         AddTextElement(text, font ?? throw new ArgumentNullException(nameof(font)), x, y, fontSize, options ?? throw new ArgumentNullException(nameof(options)));
 
+    /// <summary>
+    /// Returns a new drawing surface for this page that measures from <paramref name="origin"/> (WR-043). Each call
+    /// returns a surface with its own save stack, transform, and clips; every surface draws in call order with the
+    /// page's other content.
+    /// </summary>
+    /// <param name="origin">Where the surface measures from.</param>
+    /// <returns>The drawing surface.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="origin"/> is not a defined value.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Returns a new drawing surface for this page that measures from the given origin.")]
+    public PdfPageDrawing GetDrawing(PdfDrawingOrigin origin) => new(this, origin, Size.Height);
+
     #endregion
 
     #region Internal Methods
+
+    /// <summary>
+    /// Adds a drawing surface call as a page element, drawn in call order (WR-015).
+    /// </summary>
+    internal void AddDrawingCommand(DrawingCommand command) => _contentElements.Add(command);
 
     /// <summary>
     /// Compiles the content elements into content stream bytes without changing the page, drawing every table whole
@@ -296,6 +315,10 @@ public class PdfPage
                 text.ToContent(sb, sink);
                 sb.AppendLine();
             }
+            else if (element is DrawingCommand command)
+            {
+                command.ToContent(sb, new DrawingContext(sink, NameFor, sink.Drawing));
+            }
             else if (element is PdfGlyphRunElement run)
             {
                 run.ToContent(sb, sink);
@@ -371,6 +394,20 @@ public class PdfPage
     #endregion
 
     #region Properties, Indexers
+
+    /// <summary>
+    /// Gets the page's drawing surface, which measures from the page's bottom-left corner with y going up, like the
+    /// page's <c>Add*</c> methods (WR-043). The same surface is returned on every read; use
+    /// <see cref="GetDrawing(PdfDrawingOrigin)"/> to measure from the top-left corner.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets the page's drawing surface, which measures from the page's bottom-left corner.")]
+    public PdfPageDrawing Drawing => _drawing ??= new PdfPageDrawing(this, PdfDrawingOrigin.BottomLeft, Size.Height);
+
+    /// <summary>
+    /// Gets the page's width and height, fixed when the page was added (WR-001, WR-044).
+    /// </summary>
+    internal PageDimensions Size { get; }
 
     /// <summary>
     /// Gets the page's position among the continuation pages of its caller page (1 for the first), or 0 for a page
