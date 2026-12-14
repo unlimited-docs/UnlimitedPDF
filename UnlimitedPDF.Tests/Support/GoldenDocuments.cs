@@ -101,8 +101,9 @@ internal static class GoldenDocuments
         drawing.Fill(new PdfPath().AddRectangle(160, 120, 100, 60), hatch);
 
         // JPEG pictures pass through unchanged; raw pixels are compressed by the runtime's zlib, whose bytes differ
-        // between .NET versions, so they are pinned by structure tests rather than golden bytes.
-        var picture = PdfImage.FromBytes(new JpegBuilder { Width = 4, Height = 4 }.Build());
+        // between .NET versions, so they are pinned by structure tests rather than golden bytes. The picture is a real
+        // encoded JPEG (red, green, blue, and yellow corners), so the manual viewer check sees it drawn (T-15, FA-14).
+        var picture = PdfImage.FromFile(Fixtures.Jpeg("rgb-baseline.jpg"));
         drawing.Fill(new PdfPath().AddRectangle(20, 200, 120, 60), new PdfImagePattern(picture, 20, 20));
         drawing.DrawImage(picture, 160, 200, 40, 40, opacity: 0.8);
         return document;
@@ -115,7 +116,8 @@ internal static class GoldenDocuments
         var drawing = document.AddPage(300, 200).GetDrawing(PdfDrawingOrigin.TopLeft);
         drawing.Fill(new PdfPath().AddRectangle(10, 10, 100, 40), PdfColor.FromRgb(0, 128, 255));
         drawing.Stroke(new PdfPath().MoveTo(10, 60).LineTo(110, 60), PdfColor.Black);
-        var picture = PdfImage.FromBytes(new JpegBuilder { Width = 2, Height = 4 }.Build());
+        // Red is the picture's top-left corner, so an upright picture shows red at the top left (AC-03).
+        var picture = PdfImage.FromFile(Fixtures.Jpeg("rgb-baseline.jpg"));
         drawing.DrawImage(picture, 130, 10, 20, 40);
         drawing.Fill(new PdfPath().AddRectangle(160, 10, 60, 60), new PdfTilingPattern(10, 10, cell => cell.Fill(new PdfPath().AddRectangle(0, 0, 5, 5), PdfColor.Black)));
         drawing.Translate(20, 100);
