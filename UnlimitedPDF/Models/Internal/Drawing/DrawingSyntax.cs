@@ -90,6 +90,26 @@ internal static class DrawingSyntax
     }
 
     /// <summary>
+    /// Returns the bounds of a path's points: left, bottom, right, top.
+    /// </summary>
+    public static double[] Bounds(IReadOnlyList<PathSegment> segments)
+    {
+        // A curve lies inside the hull of its control points, so the points' bounds cover the whole path.
+        double left = double.MaxValue, bottom = double.MaxValue, right = double.MinValue, top = double.MinValue;
+        foreach (var segment in segments)
+        {
+            for (int i = 0; i + 1 < segment.Points.Length; i += 2)
+            {
+                left = Math.Min(left, segment.Points[i]);
+                right = Math.Max(right, segment.Points[i]);
+                bottom = Math.Min(bottom, segment.Points[i + 1]);
+                top = Math.Max(top, segment.Points[i + 1]);
+            }
+        }
+        return new[] { left, bottom, right, top };
+    }
+
+    /// <summary>
     /// Returns a matrix as six invariant numbers.
     /// </summary>
     /// <param name="matrix">The matrix.</param>

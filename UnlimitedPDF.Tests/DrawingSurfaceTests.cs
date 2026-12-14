@@ -295,7 +295,7 @@ public class DrawingSurfaceTests
         var square = new PdfPath().AddRectangle(0, 0, 1, 1);
         yield return Call(d => d.Fill(null!, PdfColor.Black), typeof(ArgumentNullException), "path");
         yield return Call(d => d.Fill(new PdfPath(), PdfColor.Black), typeof(ArgumentException), "path");
-        yield return Call(d => d.Fill(square, null!), typeof(ArgumentNullException), "color");
+        yield return Call(d => d.Fill(square, (PdfColor)null!), typeof(ArgumentNullException), "color");
         yield return Call(d => d.Fill(square, new PdfColor(1.5, 0, 0)), typeof(ArgumentOutOfRangeException), "color");
         yield return Call(d => d.Fill(square, new PdfColor(double.NaN, 0, 0)), typeof(ArgumentOutOfRangeException), "color");
         yield return Call(d => d.Fill(square, PdfColor.Black, rule: (PdfFillRule)7), typeof(ArgumentOutOfRangeException), "rule");

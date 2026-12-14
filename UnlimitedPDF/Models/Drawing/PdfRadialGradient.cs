@@ -1,0 +1,110 @@
+namespace UnlimitedPDF;
+
+/// <summary>
+/// A gradient between two circles: from the start circle to the end circle.
+/// </summary>
+public sealed class PdfRadialGradient : PdfGradient
+{
+    #region Constructors and Finalizers
+
+    /// <summary>
+    /// Creates a radial gradient from a start circle to an end circle. For a simple round gradient, give both the
+    /// same centre, a start radius of 0, and the outer radius as the end radius.
+    /// </summary>
+    /// <param name="startX">The x-coordinate of the start circle's centre, in points.</param>
+    /// <param name="startY">The y-coordinate of the start circle's centre, in points.</param>
+    /// <param name="startRadius">The start circle's radius, in points, at least 0.</param>
+    /// <param name="endX">The x-coordinate of the end circle's centre, in points.</param>
+    /// <param name="endY">The y-coordinate of the end circle's centre, in points.</param>
+    /// <param name="endRadius">The end circle's radius, in points, at least 0.</param>
+    /// <param name="stops">2 to 10 stops, offsets ascending.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="stops"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A coordinate is not finite, or a radius is negative or not
+    /// finite.</exception>
+    /// <exception cref="ArgumentException">There are fewer than 2 or more than 10 stops, a stop is null, the
+    /// offsets descend, or both radii are 0.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Creates a radial gradient from a start circle to an end circle.")]
+    public PdfRadialGradient(double startX, double startY, double startRadius, double endX, double endY, double endRadius, IEnumerable<PdfGradientStop> stops)
+        : base(stops)
+    {
+        PdfPageDrawing.EnsureFinite(startX, nameof(startX));
+        PdfPageDrawing.EnsureFinite(startY, nameof(startY));
+        PdfPageDrawing.EnsureFinite(endX, nameof(endX));
+        PdfPageDrawing.EnsureFinite(endY, nameof(endY));
+        EnsureRadius(startRadius, nameof(startRadius));
+        EnsureRadius(endRadius, nameof(endRadius));
+        if (startRadius == 0 && endRadius == 0) throw new ArgumentException("At least one radius must be greater than zero.", nameof(endRadius));
+
+        StartX = startX;
+        StartY = startY;
+        StartRadius = startRadius;
+        EndX = endX;
+        EndY = endY;
+        EndRadius = endRadius;
+    }
+
+    #endregion
+
+    #region Methods
+
+    #region Private Methods
+
+    private static void EnsureRadius(double radius, string paramName)
+    {
+        if (double.IsNaN(radius) || double.IsInfinity(radius) || radius < 0)
+            throw new ArgumentOutOfRangeException(paramName, radius, "The radius must be a finite number of at least 0.");
+    }
+
+    #endregion
+
+    #endregion
+
+    #region Properties, Indexers
+
+    /// <summary>
+    /// Gets the end circle's radius.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets the end circle's radius.")]
+    public double EndRadius { get; }
+
+    /// <summary>
+    /// Gets the x-coordinate of the end circle's centre.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets the x-coordinate of the end circle's centre.")]
+    public double EndX { get; }
+
+    /// <summary>
+    /// Gets the y-coordinate of the end circle's centre.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets the y-coordinate of the end circle's centre.")]
+    public double EndY { get; }
+
+    /// <summary>
+    /// Gets the start circle's radius.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets the start circle's radius.")]
+    public double StartRadius { get; }
+
+    /// <summary>
+    /// Gets the x-coordinate of the start circle's centre.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets the x-coordinate of the start circle's centre.")]
+    public double StartX { get; }
+
+    /// <summary>
+    /// Gets the y-coordinate of the start circle's centre.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets the y-coordinate of the start circle's centre.")]
+    public double StartY { get; }
+
+    internal override (int ShadingType, double[] Coords) Geometry => (3, new[] { StartX, StartY, StartRadius, EndX, EndY, EndRadius });
+
+    #endregion
+}

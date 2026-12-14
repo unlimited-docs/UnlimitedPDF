@@ -1,0 +1,67 @@
+namespace UnlimitedPDF;
+
+/// <summary>
+/// A gradient for <see cref="PdfPageDrawing.Fill(PdfPath, PdfGradient, PdfFillRule)"/>: 2 to 10 stops with offsets
+/// in ascending order, placed in the drawing surface's coordinates. Use <see cref="PdfLinearGradient"/> or
+/// <see cref="PdfRadialGradient"/>.
+/// </summary>
+public abstract class PdfGradient
+{
+    #region Fields and Constants
+
+    /// <summary>
+    /// The most stops a gradient may have.
+    /// </summary>
+    internal const int MaxStops = 10;
+
+    #endregion
+
+    #region Constructors and Finalizers
+
+    private protected PdfGradient(IEnumerable<PdfGradientStop> stops)
+    {
+        if (stops is null) throw new ArgumentNullException(nameof(stops));
+        var list = stops.ToArray();
+        if (list.Length < 2 || list.Length > MaxStops)
+            throw new ArgumentException($"A gradient needs 2 to {MaxStops} stops; it has {list.Length}.", nameof(stops));
+        for (int i = 0; i < list.Length; i++)
+        {
+            if (list[i] is null) throw new ArgumentException("A stop is null.", nameof(stops));
+            if (i > 0 && list[i].Offset < list[i - 1].Offset)
+                throw new ArgumentException("The stops' offsets must be in ascending order.", nameof(stops));
+        }
+        Stops = list;
+    }
+
+    #endregion
+
+    #region Properties, Indexers
+
+    /// <summary>
+    /// Gets or sets whether the start colour continues before the gradient's start. The default is true.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets or sets whether the start colour continues before the gradient's start.")]
+    public bool ExtendStart { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets whether the end colour continues after the gradient's end. The default is true.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets or sets whether the end colour continues after the gradient's end.")]
+    public bool ExtendEnd { get; set; } = true;
+
+    /// <summary>
+    /// Gets the stops, in ascending order of offset.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets the stops, in ascending order of offset.")]
+    public IReadOnlyList<PdfGradientStop> Stops { get; }
+
+    /// <summary>
+    /// Gets the shading's type number and coordinates.
+    /// </summary>
+    internal abstract (int ShadingType, double[] Coords) Geometry { get; }
+
+    #endregion
+}

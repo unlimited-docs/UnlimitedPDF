@@ -137,6 +137,38 @@ public sealed class PdfPageDrawing
     }
 
     /// <summary>
+    /// Fills <paramref name="path"/> with a gradient placed in this surface's coordinates, under the transform and
+    /// clips in force. Stops with an opacity below 1 fade the fill through a soft mask.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <param name="gradient">The gradient.</param>
+    /// <param name="rule">How overlapping subpaths decide what is inside.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> or <paramref name="gradient"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="rule"/> is not a defined value.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Fills a path with a linear or radial gradient.")]
+    public void Fill(PdfPath path, PdfGradient gradient, PdfFillRule rule = PdfFillRule.NonZero)
+    {
+        var segments = Segments(path);
+        if (gradient is null) throw new ArgumentNullException(nameof(gradient));
+        EnsureRule(rule);
+
+        var colors = ShadingResource.Colors(gradient);
+        GraphicsStateResource? state = null;
+        if (gradient.Stops.Any(stop => stop.Opacity < 1))
+            state = new GraphicsStateResource(1, 1, new SoftMaskResource(ShadingResource.Opacities(gradient), DrawingSyntax.Bounds(segments)));
+
+        Record((sb, context) =>
+        {
+            GraphicsStateResource.Append(sb, context, state);
+            DrawingSyntax.AppendPath(sb, segments);
+            sb.Append(rule == PdfFillRule.EvenOdd ? "W* n\n" : "W n\n");
+            sb.Append(context.Resources.Name(colors)).Append(" sh\n"); // sh = paint the shading over the clip
+        });
+    }
+
+    /// <summary>
     /// Fills <paramref name="path"/> with one colour and strokes it with another.
     /// </summary>
     /// <param name="path">The path.</param>
