@@ -262,6 +262,7 @@ sealed class UnlimitedPDF.PdfImage
   public static System.Threading.Tasks.Task<UnlimitedPDF.PdfImage> FromStreamAsync(System.IO.Stream stream, UnlimitedPDF.PdfImageLoadOptions? options = null, System.Threading.CancellationToken cancellationToken = null)
   public static UnlimitedPDF.PdfImage FromBytes(System.Byte[] data, UnlimitedPDF.PdfImageLoadOptions? options = null)
   public static UnlimitedPDF.PdfImage FromFile(System.String path, UnlimitedPDF.PdfImageLoadOptions? options = null)
+  public static UnlimitedPDF.PdfImage FromPixels(System.Byte[] rgba, System.Int32 width, System.Int32 height, UnlimitedPDF.PdfImageLoadOptions? options = null)
   public static UnlimitedPDF.PdfImage FromStream(System.IO.Stream stream, UnlimitedPDF.PdfImageLoadOptions? options = null)
   static System.Int64 DefaultMaxPixels { public get; public set }
 enum UnlimitedPDF.PdfImageErrorReason : Int32, System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
@@ -349,6 +350,7 @@ sealed class UnlimitedPDF.PdfPageDrawing
   UnlimitedPDF.PdfDrawingOrigin Origin { public get }
   UnlimitedPDF.PdfMatrix CurrentTransform { public get }
   public System.Void Clip(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfFillRule rule = 0)
+  public System.Void DrawImage(UnlimitedPDF.PdfImage image, System.Double x, System.Double y, System.Double width, System.Double height, System.Double opacity = 1)
   public System.Void Fill(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfColor color, System.Double opacity = 1, UnlimitedPDF.PdfFillRule rule = 0)
   public System.Void FillAndStroke(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfColor fillColor, UnlimitedPDF.PdfColor strokeColor, UnlimitedPDF.PdfStrokeStyle? style = null, System.Double fillOpacity = 1, System.Double strokeOpacity = 1, UnlimitedPDF.PdfFillRule rule = 0)
   public System.Void Restore()

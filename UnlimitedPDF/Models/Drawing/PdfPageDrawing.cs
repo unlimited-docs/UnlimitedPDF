@@ -65,6 +65,48 @@ public sealed class PdfPageDrawing
     }
 
     /// <summary>
+    /// Draws <paramref name="image"/> in the box at (<paramref name="x"/>, <paramref name="y"/>) with the given size,
+    /// under the transform and clips in force. The box's corner is its bottom-left on a bottom-left surface and its
+    /// top-left on a top-left surface; the picture is upright either way. Use <see cref="Clip"/> to crop it.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="x">The x-coordinate of the box's corner, in points.</param>
+    /// <param name="y">The y-coordinate of the box's corner, in points.</param>
+    /// <param name="width">The box width, in points.</param>
+    /// <param name="height">The box height, in points.</param>
+    /// <param name="opacity">The opacity from 0 to 1; it multiplies with the image's own transparency.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="image"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A coordinate is not finite, a size is not a finite number
+    /// greater than zero, or the opacity is outside 0 to 1.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Draws an image in a box under the transform and clips in force.")]
+    public void DrawImage(PdfImage image, double x, double y, double width, double height, double opacity = 1)
+    {
+        if (image is null) throw new ArgumentNullException(nameof(image));
+        EnsureFinite(x, nameof(x));
+        EnsureFinite(y, nameof(y));
+        EnsureSize(width, nameof(width));
+        EnsureSize(height, nameof(height));
+        EnsureOpacity(opacity, nameof(opacity));
+
+        var data = image.Data;
+        var (a, b, c, d, e, f) = PdfImageElement.OrientationMatrix(data.Orientation, width, height);
+        var box = new PdfMatrix(a, b, c, d, e, f);
+        // On a top-left surface y goes down, so the box is flipped back to keep the picture upright.
+        var place = Origin == PdfDrawingOrigin.TopLeft
+            ? box.Then(new PdfMatrix(1, 0, 0, -1, x, y + height))
+            : box.Then(PdfMatrix.CreateTranslation(x, y));
+        var state = GraphicsStateResource.For(opacity, 1);
+
+        Record((sb, context) =>
+        {
+            GraphicsStateResource.Append(sb, context, state);
+            DrawingSyntax.AppendMatrix(sb, place);
+            sb.Append(context.ImageName(data)).Append(" Do\n"); // Do = draw the image
+        });
+    }
+
+    /// <summary>
     /// Fills <paramref name="path"/> with a colour.
     /// </summary>
     /// <param name="path">The path.</param>
@@ -245,6 +287,24 @@ public sealed class PdfPageDrawing
             if (double.IsNaN(channel) || channel < 0 || channel > 1)
                 throw new ArgumentOutOfRangeException(paramName, channel, "Each colour channel must be a number from 0 to 1.");
         }
+    }
+
+    /// <summary>
+    /// Checks that <paramref name="value"/> is a finite number.
+    /// </summary>
+    internal static void EnsureFinite(double value, string paramName)
+    {
+        if (double.IsNaN(value) || double.IsInfinity(value))
+            throw new ArgumentOutOfRangeException(paramName, value, "The value must be a finite number.");
+    }
+
+    /// <summary>
+    /// Checks that <paramref name="value"/> is a finite number greater than zero.
+    /// </summary>
+    internal static void EnsureSize(double value, string paramName)
+    {
+        if (double.IsNaN(value) || double.IsInfinity(value) || value <= 0)
+            throw new ArgumentOutOfRangeException(paramName, value, "The size must be a finite number greater than zero.");
     }
 
     /// <summary>
