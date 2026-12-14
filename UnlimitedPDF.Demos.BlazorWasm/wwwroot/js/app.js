@@ -295,15 +295,31 @@ function safeHref(element, value) {
     }
 }
 
-// A reference to anything but an element of the drawing (url(...) in a paint, clip, or mask) is dropped, so the page
-// can't load from anywhere. A backslash is refused outright: CSS escapes such as \75 rl( spell url( in a value the
-// browser reads as CSS. Ids keep to the renderer's letters, digits, hyphens, and underscores.
+// Each attribute keeps only the shape of value the renderer writes, so nothing can name an outside resource: a paint,
+// clip, or mask is none, a #rrggbb colour, or url(#id) for an element of the drawing (CSS functions such as
+// image-set() would fetch); a transform is matrix() or translate() of plain numbers; target and rel are the link
+// values the renderer writes; a font family is a list of names. No other attribute holds quotes or brackets, and a
+// backslash is refused outright: CSS escapes such as \75 rl( spell url( in a value the browser reads as CSS. Ids
+// keep to the renderer's letters, digits, hyphens, and underscores (A05).
+const paintAttributes = new Set(["fill", "stroke", "clip-path", "mask", "stop-color"]);
+const transformAttributes = new Set(["transform", "gradientTransform", "patternTransform"]);
+const textAttributes = new Set(["aria-label"]);
+
+function safeValue(name, value) {
+    if (paintAttributes.has(name)) return /^(none|#[0-9a-fA-F]{6}|url\(#[A-Za-z0-9_-]+\))$/.test(value);
+    if (transformAttributes.has(name)) return /^(matrix|translate)\(-?[0-9.]+( -?[0-9.]+)*\)$/.test(value);
+    if (name === "target") return value === "_blank";
+    if (name === "rel") return value === "noopener noreferrer";
+    if (name === "font-family") return /^[A-Za-z0-9 ,'-]+$/.test(value);
+    if (name === "id") return /^[A-Za-z0-9_-]+$/.test(value);
+    return textAttributes.has(name) || name === "href" || !/["'()]/.test(value);
+}
+
 export function keepsAttribute(element, name, value) {
     return svgAttributes.has(name) && (name !== "href" || safeHref(element, value))
         && !value.includes("\\")
         && !/^\s*(javascript|data):/i.test(element.localName === "image" ? "" : value)
-        && (!/url\s*\(/i.test(value) || /^url\(#[A-Za-z0-9_-]+\)$/.test(value))
-        && (name !== "id" || /^[A-Za-z0-9_-]+$/.test(value));
+        && safeValue(name, value);
 }
 
 function cleanSvg(text) {
