@@ -163,9 +163,12 @@ public sealed class PdfPageDrawing
         var data = image.Data;
         var (a, b, c, d, e, f) = PdfImageElement.OrientationMatrix(data.Orientation, width, height);
         var box = new PdfMatrix(a, b, c, d, e, f);
+        // Both far corners are checked whatever the picture's orientation, under the parameter that moves them.
+        Corner(x + width, nameof(x));
+        double far = Corner(y + height, nameof(y));
         // On a top-left surface y goes down, so the box is flipped back to keep the picture upright.
         var place = Combine(box, Origin == PdfDrawingOrigin.TopLeft
-            ? new PdfMatrix(1, 0, 0, -1, x, Corner(y + height, nameof(y)))
+            ? new PdfMatrix(1, 0, 0, -1, x, far)
             : PdfMatrix.CreateTranslation(x, y), nameof(y));
         var state = GraphicsStateResource.For(opacity, 1);
 
@@ -174,36 +177,6 @@ public sealed class PdfPageDrawing
             GraphicsStateResource.Append(sb, sink, state);
             DrawingSyntax.AppendMatrix(sb, place);
             sb.Append(sink.ImageName(data)).Append(" Do\n"); // Do = draw the image
-        });
-    }
-
-    /// <summary>
-    /// Fills <paramref name="path"/> with a colour.
-    /// </summary>
-    /// <param name="path">The path.</param>
-    /// <param name="color">The colour, each channel from 0 to 1.</param>
-    /// <param name="opacity">The opacity from 0 (invisible) to 1 (opaque); it multiplies with what is below.</param>
-    /// <param name="rule">How overlapping subpaths decide what is inside.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="path"/> or <paramref name="color"/> is null.</exception>
-    /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A colour channel or the opacity is outside 0 to 1, or
-    /// <paramref name="rule"/> is not a defined value.</exception>
-    [AddedVersion("1.3.0")]
-    [Description("Fills a path with a colour at an opacity.")]
-    public void Fill(PdfPath path, PdfColor color, double opacity = 1, PdfFillRule rule = PdfFillRule.NonZero)
-    {
-        var segments = Segments(path);
-        EnsureColor(color, nameof(color));
-        EnsureOpacity(opacity, nameof(opacity));
-        EnsureRule(rule);
-        var state = GraphicsStateResource.For(opacity, 1);
-
-        Record((sb, sink) =>
-        {
-            GraphicsStateResource.Append(sb, sink, state);
-            DrawingSyntax.AppendColor(sb, color, stroke: false);
-            DrawingSyntax.AppendPath(sb, segments);
-            sb.Append(rule == PdfFillRule.EvenOdd ? "f*\n" : "f\n"); // f = fill non-zero, f* = fill even-odd
         });
     }
 
@@ -249,7 +222,8 @@ public sealed class PdfPageDrawing
     /// <param name="rule">How overlapping subpaths decide what is inside.</param>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> or <paramref name="pattern"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="rule"/> is not a defined value.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="rule"/> is not a defined value, or the
+    /// pattern placed under the transform in force is not finite.</exception>
     /// <exception cref="InvalidOperationException">The pattern is used inside its own cell, or patterns nest more
     /// than 8 deep.</exception>
     [AddedVersion("1.3.0")]
@@ -262,7 +236,16 @@ public sealed class PdfPageDrawing
 
         var cell = pattern.Cell();
         DeepestPattern = Math.Max(DeepestPattern, pattern.Depth);
-        var resource = new PatternResource(cell, pattern.Width, pattern.Height, Combine(pattern.Placement(Origin), _matrix, nameof(pattern)));
+        PdfMatrix placement;
+        try
+        {
+            placement = pattern.Placement(Origin);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pattern), "The pattern's offset and size give a placement that is not finite.");
+        }
+        var resource = new PatternResource(cell, pattern.Width, pattern.Height, Combine(placement, _matrix, nameof(pattern)));
 
         Record((sb, sink) =>
         {
@@ -270,6 +253,36 @@ public sealed class PdfPageDrawing
             sb.Append("/Pattern cs ").Append(sink.Drawing.Name(resource)).Append(" scn\n");
             DrawingSyntax.AppendPath(sb, segments);
             sb.Append(rule == PdfFillRule.EvenOdd ? "f*\n" : "f\n");
+        });
+    }
+
+    /// <summary>
+    /// Fills <paramref name="path"/> with a colour.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <param name="color">The colour, each channel from 0 to 1.</param>
+    /// <param name="opacity">The opacity from 0 (invisible) to 1 (opaque); it multiplies with what is below.</param>
+    /// <param name="rule">How overlapping subpaths decide what is inside.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> or <paramref name="color"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A colour channel or the opacity is outside 0 to 1, or
+    /// <paramref name="rule"/> is not a defined value.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Fills a path with a colour at an opacity.")]
+    public void Fill(PdfPath path, PdfColor color, double opacity = 1, PdfFillRule rule = PdfFillRule.NonZero)
+    {
+        var segments = Segments(path);
+        EnsureColor(color, nameof(color));
+        EnsureOpacity(opacity, nameof(opacity));
+        EnsureRule(rule);
+        var state = GraphicsStateResource.For(opacity, 1);
+
+        Record((sb, sink) =>
+        {
+            GraphicsStateResource.Append(sb, sink, state);
+            DrawingSyntax.AppendColor(sb, color, stroke: false);
+            DrawingSyntax.AppendPath(sb, segments);
+            sb.Append(rule == PdfFillRule.EvenOdd ? "f*\n" : "f\n"); // f = fill non-zero, f* = fill even-odd
         });
     }
 
@@ -332,7 +345,8 @@ public sealed class PdfPageDrawing
     /// <param name="degrees">The angle, in degrees.</param>
     /// <param name="centerX">The x-coordinate of the centre, in points.</param>
     /// <param name="centerY">The y-coordinate of the centre, in points.</param>
-    /// <exception cref="ArgumentOutOfRangeException">A value is not finite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A value is not finite, or the rotation around the centre moves
+    /// points past what a number holds.</exception>
     [AddedVersion("1.3.0")]
     [Description("Rotates later drawing by an angle in degrees around a centre point.")]
     public void Rotate(double degrees, double centerX = 0, double centerY = 0) =>
@@ -489,7 +503,7 @@ public sealed class PdfPageDrawing
     /// <summary>
     /// Gets the matrix from this surface's origin to the page's bottom-left origin.
     /// </summary>
-    internal PdfMatrix BaseMatrix => Origin == PdfDrawingOrigin.TopLeft ? new PdfMatrix(1, 0, 0, -1, 0, _pageHeight) : PdfMatrix.Identity;
+    private PdfMatrix BaseMatrix => Origin == PdfDrawingOrigin.TopLeft ? new PdfMatrix(1, 0, 0, -1, 0, _pageHeight) : PdfMatrix.Identity;
 
     /// <summary>
     /// Gets the transform in force, from the surface's coordinates to the page's bottom-left coordinates.
@@ -506,7 +520,7 @@ public sealed class PdfPageDrawing
     /// <summary>
     /// Gets whether this surface draws a pattern's cell rather than a page.
     /// </summary>
-    internal bool IsCell { get; }
+    private bool IsCell { get; }
 
     /// <summary>
     /// Gets where this surface measures from.

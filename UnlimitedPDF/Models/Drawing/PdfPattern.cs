@@ -11,16 +11,18 @@ public abstract class PdfPattern
 
     /// <summary>
     /// The deepest nesting of patterns: a pattern whose cell fills with a pattern, and so on, 8 patterns in all. It
-    /// matches what the page preview draws, so every saved document previews (A06).
+    /// matches the nesting the page preview draws (A06); the preview also bounds how many cells a page makes it draw,
+    /// so a pattern that fans out widely at every level may save but not preview.
     /// </summary>
     internal const int MaxDepth = 8;
 
-    private PatternCell? _cell;
-    // The patterns whose cells this thread is drawing now.
+    // The patterns whose cells this thread is drawing now. Kept per thread, so one pattern can be first used on two
+    // threads at once; each draws the same cell and the first to finish is kept.
     [ThreadStatic]
-    private static int _cellsDrawing;
-    private int _depth;
-    private bool _drawing;
+    private static HashSet<PdfPattern>? _drawingHere;
+
+    // The drawn cell with its depth, published together once drawn.
+    private Drawn? _drawn;
 
     #endregion
 
@@ -47,13 +49,13 @@ public abstract class PdfPattern
     /// than <see cref="MaxDepth"/> deep.</exception>
     internal PatternCell Cell()
     {
-        if (_cell is not null) return _cell;
-        if (_drawing) throw new InvalidOperationException("A pattern cannot be used inside its own cell.");
+        if (Volatile.Read(ref _drawn) is { } known) return known.Cell;
+        var drawing = _drawingHere ??= new HashSet<PdfPattern>();
+        if (drawing.Contains(this)) throw new InvalidOperationException("A pattern cannot be used inside its own cell.");
         // Checked before drawing, so a deep chain stops here rather than exhausting the stack.
-        if (_cellsDrawing >= MaxDepth) throw TooDeep();
+        if (drawing.Count >= MaxDepth) throw TooDeep();
 
-        _drawing = true;
-        _cellsDrawing++;
+        drawing.Add(this);
         try
         {
             var commands = new List<DrawingCommand>();
@@ -62,24 +64,19 @@ public abstract class PdfPattern
             // A pattern drawn earlier keeps its own depth, so a chain built from finished patterns is counted too.
             int depth = surface.DeepestPattern + 1;
             if (depth > MaxDepth) throw TooDeep();
-            _cell = PatternCell.From(commands);
-            _depth = depth;
+            Interlocked.CompareExchange(ref _drawn, new Drawn(PatternCell.From(commands), depth), null);
         }
         finally
         {
-            _drawing = false;
-            _cellsDrawing--;
+            drawing.Remove(this);
         }
-        return _cell;
+        return _drawn!.Cell;
     }
 
     /// <summary>
     /// Draws the cell on <paramref name="cell"/>, whose origin is the cell's bottom-left corner.
     /// </summary>
     internal abstract void DrawCell(PdfPageDrawing cell);
-
-    private static InvalidOperationException TooDeep() =>
-        new($"Patterns can nest at most {MaxDepth} deep: a pattern's cell may fill with a pattern, up to {MaxDepth} patterns in all.");
 
     /// <summary>
     /// Returns the matrix from the cell to a surface measuring from <paramref name="origin"/>: on a top-left surface
@@ -93,6 +90,13 @@ public abstract class PdfPattern
 
     #endregion
 
+    #region Private Methods
+
+    private static InvalidOperationException TooDeep() =>
+        new($"Patterns can nest at most {MaxDepth} deep: a pattern's cell may fill with a pattern, up to {MaxDepth} patterns in all.");
+
+    #endregion
+
     #endregion
 
     #region Properties, Indexers
@@ -101,7 +105,7 @@ public abstract class PdfPattern
     /// Gets how many patterns deep the cell reaches: 1, or 1 more than the deepest pattern its cell fills with. Known
     /// once the cell is drawn.
     /// </summary>
-    internal int Depth => _depth;
+    internal int Depth => Volatile.Read(ref _drawn)?.Depth ?? 0;
 
     /// <summary>
     /// Gets the cell height, which is also the vertical spacing of the tiles, in points.
@@ -126,6 +130,15 @@ public abstract class PdfPattern
     [AddedVersion("1.3.0")]
     [Description("Gets the cell width, which is also the horizontal spacing of the tiles, in points.")]
     public double Width { get; }
+
+    #endregion
+
+    #region Nested Types
+
+    /// <summary>
+    /// A drawn cell and how many patterns deep it reaches.
+    /// </summary>
+    private sealed record Drawn(PatternCell Cell, int Depth);
 
     #endregion
 }

@@ -99,6 +99,49 @@ public class DrawingPatternTests
         Assert.True(PdfPageRenderer.Render(file, 0, "t").IsDrawn);
     }
 
+    [Fact]
+    public void Patterns_that_fan_out_at_every_level_keep_a_small_key_and_save()
+    {
+        // Each cell fills the pattern below it at several placements, each a resource of its own. A key that held its
+        // inner keys whole grew with the breadth to the power of the depth: ten placements eight deep needed more than
+        // the largest string .NET holds, from 80 calls (review L4-01, A06).
+        Assert.True(Fanned(8, 4).Cell().Key.Length <= 64, "A cell's key does not grow with what it holds.");
+
+        var document = new PdfDocument();
+        document.AddPage().Drawing.Fill(Square(), Fanned(8, 10));
+        string pdf = Encoding.Latin1.GetString(PdfPageReader.SaveBytes(document));
+
+        // One pattern on the page and ten placements at each of the seven levels below it.
+        Assert.Equal(71, pdf.Split("/PatternType 1").Length - 1);
+    }
+
+    [Fact]
+    public void A_pattern_first_used_on_two_threads_at_once_draws_on_both()
+    {
+        // Both threads are inside the cell at the same moment; neither is told the pattern is inside its own cell,
+        // and both see its depth (review L2-02).
+        using var both = new Barrier(2);
+        var shared = new PdfTilingPattern(4, 4, cell =>
+        {
+            Assert.True(both.SignalAndWait(TimeSpan.FromSeconds(10)), "The other thread did not reach the cell.");
+            cell.Fill(new PdfPath().AddRectangle(0, 0, 2, 2), PdfColor.Black);
+        });
+        var outer = new PdfTilingPattern(8, 8, cell => cell.Fill(new PdfPath().AddRectangle(0, 0, 4, 4), shared));
+
+        byte[] Draw()
+        {
+            var document = new PdfDocument();
+            document.AddPage().Drawing.Fill(Square(), shared);
+            return PdfPageReader.SaveBytes(document);
+        }
+        var saves = new[] { Task.Run(Draw), Task.Run(Draw) };
+        Task.WaitAll(saves, TimeSpan.FromSeconds(30));
+
+        Assert.All(saves, save => Assert.Empty(PdfStructureChecker.Check(save.Result)));
+        Assert.Equal(1, shared.Depth);
+        Assert.Equal(2, outer.Cell() is not null ? outer.Depth : 0);
+    }
+
     [Theory]
     [InlineData(9)]
     [InlineData(1000)]
@@ -212,6 +255,19 @@ public class DrawingPatternTests
         new(10, 10, cell => cell.Stroke(new PdfPath().MoveTo(0, 0).LineTo(10, 10), PdfColor.Black));
 
     // A pattern whose cell fills with a pattern, and so on, depth patterns in all; each cell is drawn when first used.
+    // A pattern whose cell fills the pattern below it at the given number of placements, to the given depth.
+    private static PdfPattern Fanned(int depth, int breadth) => depth == 1
+        ? Hatch()
+        : new PdfTilingPattern(4, 4, cell =>
+        {
+            var inner = Fanned(depth - 1, breadth);
+            for (int i = 0; i < breadth; i++)
+            {
+                cell.Translate(0.25, 0);
+                cell.Fill(new PdfPath().AddRectangle(0, 0, 2, 2), inner);
+            }
+        });
+
     private static PdfPattern Nested(int depth) => depth == 1
         ? Hatch()
         : new PdfTilingPattern(4, 4, cell => cell.Fill(new PdfPath().AddRectangle(0, 0, 2, 2), Nested(depth - 1)));

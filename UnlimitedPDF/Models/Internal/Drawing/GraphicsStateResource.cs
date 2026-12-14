@@ -25,12 +25,6 @@ internal sealed class GraphicsStateResource : DrawingResource
     #region Public Methods
 
     /// <summary>
-    /// Returns the graphics state a call needs, or null when it is fully opaque and has no mask (AC-04).
-    /// </summary>
-    public static GraphicsStateResource? For(double fillOpacity, double strokeOpacity, DrawingResource? softMask = null) =>
-        fillOpacity >= 1 && strokeOpacity >= 1 && softMask is null ? null : new GraphicsStateResource(fillOpacity, strokeOpacity, softMask);
-
-    /// <summary>
     /// Appends the operator that sets <paramref name="state"/>, when there is one.
     /// </summary>
     public static void Append(StringBuilder sb, PageDrawSink sink, GraphicsStateResource? state)
@@ -38,6 +32,12 @@ internal sealed class GraphicsStateResource : DrawingResource
         if (state is null) return;
         sb.Append(sink.Drawing.Name(state)).Append(" gs\n"); // gs = set the graphics state
     }
+
+    /// <summary>
+    /// Returns the graphics state a call needs, or null when it is fully opaque and has no mask (AC-04).
+    /// </summary>
+    public static GraphicsStateResource? For(double fillOpacity, double strokeOpacity, DrawingResource? softMask = null) =>
+        fillOpacity >= 1 && strokeOpacity >= 1 && softMask is null ? null : new GraphicsStateResource(fillOpacity, strokeOpacity, softMask);
 
     /// <inheritdoc/>
     public override (string Dictionary, byte[]? Stream) Write(DrawingObjectWriter writer)

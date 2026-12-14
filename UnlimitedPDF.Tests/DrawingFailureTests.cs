@@ -48,6 +48,39 @@ public class DrawingFailureTests
         Assert.Empty(PdfStructureChecker.Check(PdfPageReader.SaveBytes(document)));
     }
 
+    [Theory]
+    [InlineData("exif-orientation-1.jpg")]
+    [InlineData("exif-orientation-2.jpg")]
+    [InlineData("exif-orientation-6.jpg")]
+    public void A_picture_box_whose_far_corner_overflows_is_refused_under_the_parameter_that_moves_it(string file)
+    {
+        // Whatever the picture's orientation, x + width and y + height are checked, under x and y (review L2-01).
+        var picture = PdfImage.FromFile(Fixtures.Jpeg(file));
+        foreach (var origin in new[] { PdfDrawingOrigin.BottomLeft, PdfDrawingOrigin.TopLeft })
+        {
+            var drawing = new PdfDocument().AddPage().GetDrawing(origin);
+            Assert.Equal("x", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.DrawImage(picture, 1e308, 0, 1e308, 10)).ParamName);
+            Assert.Equal("y", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.DrawImage(picture, 0, 1e308, 10, 1e308)).ParamName);
+        }
+    }
+
+    [Fact]
+    public void A_rotation_or_pattern_placement_that_overflows_is_refused_under_the_caller_parameter()
+    {
+        // Finite values that multiply or add past what a number holds name the caller's parameter (review L4-02).
+        var document = new PdfDocument();
+        var drawing = document.AddPage().GetDrawing(PdfDrawingOrigin.TopLeft);
+        Assert.Equal("centerX", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.Rotate(180, 1e308, 1e308)).ParamName);
+        Assert.Equal("centerX", Assert.Throws<ArgumentOutOfRangeException>(() => PdfMatrix.CreateRotation(180, 1e308, 1e308)).ParamName);
+
+        var picture = PdfImage.FromFile(Fixtures.Jpeg("rgb-baseline.jpg"));
+        var tiles = new PdfImagePattern(picture, 1, 1e308, 0, 1e308);
+        Assert.Equal("pattern", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.Fill(new PdfPath().AddRectangle(0, 0, 10, 10), tiles)).ParamName);
+
+        // Nothing refused stays in the page, so the document still saves.
+        Assert.Empty(PdfStructureChecker.Check(PdfPageReader.SaveBytes(document)));
+    }
+
     [Fact]
     public void A_resource_that_fails_to_write_leaves_no_object_behind()
     {

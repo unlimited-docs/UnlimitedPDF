@@ -10,6 +10,7 @@ internal sealed class PatternResource : DrawingResource
 
     private readonly PatternCell _cell;
     private readonly double _height;
+    private readonly string _key;
     private readonly PdfMatrix _matrix;
     private readonly double _width;
 
@@ -26,6 +27,7 @@ internal sealed class PatternResource : DrawingResource
         _width = width;
         _height = height;
         _matrix = matrix;
+        _key = $"pat:{PdfNumber.Format(_width)},{PdfNumber.Format(_height)};{DrawingSyntax.Matrix(_matrix)}\n{_cell.Key}";
     }
 
     #endregion
@@ -57,7 +59,7 @@ internal sealed class PatternResource : DrawingResource
     public override string? Category => "Pattern";
 
     /// <inheritdoc/>
-    public override string Key => $"pat:{PdfNumber.Format(_width)},{PdfNumber.Format(_height)};{DrawingSyntax.Matrix(_matrix)}\n{_cell.Key}";
+    public override string Key => _key;
 
     /// <inheritdoc/>
     public override string Prefix => "P";

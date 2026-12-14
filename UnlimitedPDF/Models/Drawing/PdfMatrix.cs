@@ -56,7 +56,8 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
     /// <param name="centerX">The x-coordinate of the centre, in points.</param>
     /// <param name="centerY">The y-coordinate of the centre, in points.</param>
     /// <returns>The rotation.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">A value is not finite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A value is not finite, or the rotation around the centre
+    /// moves points past what a number holds.</exception>
     [AddedVersion("1.3.0")]
     [Description("Returns a matrix that rotates by an angle in degrees around a centre point.")]
     public static PdfMatrix CreateRotation(double degrees, double centerX = 0, double centerY = 0)
@@ -79,7 +80,11 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
             (cos, sin) = (Math.Cos(radians), Math.Sin(radians));
         }
 
-        return new PdfMatrix(cos, sin, -sin, cos, centerX - cos * centerX + sin * centerY, centerY - sin * centerX - cos * centerY);
+        double e = centerX - cos * centerX + sin * centerY;
+        double f = centerY - sin * centerX - cos * centerY;
+        if (!double.IsFinite(e) || !double.IsFinite(f))
+            throw new ArgumentOutOfRangeException(nameof(centerX), "Around this centre, the rotation moves points past what a number holds.");
+        return new PdfMatrix(cos, sin, -sin, cos, e, f);
     }
 
     /// <summary>

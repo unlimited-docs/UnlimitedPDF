@@ -12,7 +12,10 @@ internal sealed class PatternCell
         Content = content;
         Resources = resources;
         Images = images;
-        Key = content + "\n" + string.Join(";", resources.Select(r => r.Name + "=" + r.Resource.Key)) + "\n" + string.Join(";", images.Select(i => i.ContentKey));
+        // A digest of the content and of what it names: a pattern's key holds its cell's key, so a key that held its
+        // inner keys whole would grow with the breadth to the power of the nesting depth (review L4-01, A06).
+        string whole = content + "\n" + string.Join(";", resources.Select(r => r.Name + "=" + r.Resource.Key)) + "\n" + string.Join(";", images.Select(i => i.ContentKey));
+        Key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(whole)));
     }
 
     #endregion
@@ -54,7 +57,7 @@ internal sealed class PatternCell
     public IReadOnlyList<PdfImageData> Images { get; }
 
     /// <summary>
-    /// Gets a key equal for cells with equal content, resources, and images.
+    /// Gets a key equal for cells with equal content, resources, and images: a SHA-256 digest of them, 64 characters.
     /// </summary>
     public string Key { get; }
 
