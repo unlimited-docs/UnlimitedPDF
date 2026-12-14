@@ -135,22 +135,88 @@ public class DrawingGlyphRunTests
     }
 
     [Fact]
-    public void A_glyph_drawn_first_without_text_of_its_own_can_be_mapped_later()
+    public void A_glyph_drawn_first_without_text_of_its_own_is_embedded_and_keeps_the_first_run_copying_as_written()
     {
-        // Glyph 0 comes last in its cluster, with no text of its own; that must not fix its meaning as empty, which
-        // forced every later run of it into an ActualText span and left it out of the font's map (review C-09).
+        // The extra glyph comes last in its cluster, with no text of its own. It is still embedded with its width, and
+        // a later run that gives it text copies through ActualText, so the first run still copies "a" (review R-C01).
+        var (font, a, extra) = FontWithExtraGlyph();
+        var first = new PdfGlyphRun(new[] { a, extra }, new[] { 6.0, 0.0 }, "a", new[] { 0, 1 });
+        var second = new PdfGlyphRun(new[] { extra }, new[] { 6.0 }, "x", new[] { 0 });
+
+        var document = new PdfDocument { CompressStreams = false };
+        var drawing = document.AddPage().Drawing;
+        drawing.DrawGlyphs(font, 10, first, 0, 0, PdfColor.Black);
+        drawing.DrawGlyphs(font, 10, second, 0, 20, PdfColor.Black);
+        var inspector = PdfInspector.Read(PdfPageReader.SaveBytes(document));
+        var errors = new List<string>();
+
+        Assert.Equal(new[] { "a", "x" }, inspector.PageText(errors)[0].Split('\n').Take(2));
+        // The only finding is the glyph meant to have no entry; both runs that draw it copy through ActualText.
+        Assert.All(errors, error => Assert.EndsWith($"glyph code {extra} of font /E1 has no ToUnicode entry.", error));
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(PdfPageReader.Read(PdfPageReader.SaveBytes(document))[0].Content, "ActualText").Count);
+        var embedded = inspector.Fonts()[0];
+        Assert.False(embedded.ToUnicode.ContainsKey(extra));
+        Assert.True(embedded.Widths.ContainsKey(extra));
+        Assert.Contains(extra, embedded.GlyphsWithOutlines);
+    }
+
+    [Fact]
+    public void A_run_whose_text_no_glyph_carries_is_refused()
+    {
+        // Every character belongs to a glyph, so a run copies as its text and its font always maps some text
+        // (review R-C01; D-010).
+        Assert.Equal("text", Assert.Throws<ArgumentException>(() => new PdfGlyphRun(new[] { 1 }, new[] { 6.0 }, "", new[] { 0 })).ParamName);
+        Assert.Equal("clusters", Assert.Throws<ArgumentException>(() => new PdfGlyphRun(new[] { 1, 2 }, new[] { 6.0, 6.0 }, "ab", new[] { 1, 2 })).ParamName);
+    }
+
+    [Theory]
+    [InlineData(1e308, 10)]
+    [InlineData(6, 1e-320)]
+    public void A_run_placed_past_what_a_number_holds_is_refused_at_the_call(double advance, double fontSize)
+    {
         var (font, g) = Font("a");
-        var first = new PdfGlyphRun(new[] { g['a'], 0 }, new[] { 6.0, 0.0 }, "a", new[] { 0, 1 });
-        var second = new PdfGlyphRun(new[] { 0 }, new[] { 6.0 }, "x", new[] { 0 });
+        var document = new PdfDocument();
+        var drawing = document.AddPage().Drawing;
+        var run = new PdfGlyphRun(new[] { g['a'], g['a'], g['a'] }, new[] { advance, advance, advance }, "aaa", new[] { 0, 1, 2 });
 
-        var (content, _, toUnicode) = DrawWithMap(d =>
-        {
-            d.DrawGlyphs(font, 10, first, 0, 0, PdfColor.Black);
-            d.DrawGlyphs(font, 10, second, 0, 20, PdfColor.Black);
-        });
+        Assert.Equal("run", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.DrawGlyphs(font, fontSize, run, 0, 0, PdfColor.Black)).ParamName);
+        // Nothing refused stays in the page, so the document still saves (review R-SEC02).
+        Assert.Empty(PdfStructureChecker.Check(PdfPageReader.SaveBytes(document)));
+    }
 
-        Assert.DoesNotContain("ActualText", content);
-        Assert.Equal("x", toUnicode[0]);
+    [Fact]
+    public void A_run_cannot_be_changed_through_the_lists_it_returns()
+    {
+        var run = new PdfGlyphRun(new[] { 1 }, new[] { 6.0 }, "a", new[] { 0 });
+
+        Assert.Throws<NotSupportedException>(() => ((IList<int>)run.GlyphIds)[0] = 2);
+        Assert.Throws<NotSupportedException>(() => ((IList<double>)run.Advances)[0] = 1e308);
+        Assert.Throws<NotSupportedException>(() => ((IList<int>)run.Clusters)[0] = 5);
+        Assert.Throws<NotSupportedException>(() => ((IList<double>)run.OffsetsX)[0] = 1);
+        Assert.Throws<NotSupportedException>(() => ((IList<double>)run.OffsetsY)[0] = 1);
+    }
+
+    [Fact]
+    public void A_glyph_given_other_text_on_a_later_page_copies_through_actual_text_there()
+    {
+        // One glyph map per font for the whole document, so page 2 knows page 1 already gave the glyph a meaning
+        // (review C-02). The glyph has no character of its own in the font, so only its runs say what it stands for.
+        var (font, _, extra) = FontWithExtraGlyph();
+        var document = new PdfDocument { CompressStreams = false };
+        document.AddPage().Drawing.DrawGlyphs(font, 10, new PdfGlyphRun(new[] { extra }, new[] { 6.0 }, "x", new[] { 0 }), 0, 0, PdfColor.Black);
+        document.AddPage().Drawing.DrawGlyphs(font, 10, new PdfGlyphRun(new[] { extra }, new[] { 6.0 }, "y", new[] { 0 }), 0, 0, PdfColor.Black);
+
+        byte[] bytes = PdfPageReader.SaveBytes(document);
+        var errors = new List<string>();
+        var text = PdfInspector.Read(bytes).PageText(errors);
+
+        Assert.Equal("x", text[0].Split('\n')[0]);
+        Assert.Equal("y", text[1].Split('\n')[0]);
+        Assert.Empty(errors);
+        Assert.DoesNotContain("ActualText", PdfPageReader.Read(bytes)[0].Content);
+        Assert.Contains("/ActualText <FEFF0079>", PdfPageReader.Read(bytes)[1].Content);
+        // A second save draws the pages again from a fresh map, so it writes the same.
+        Assert.Equal(bytes, PdfPageReader.SaveBytes(document));
     }
 
     [Fact]
@@ -309,6 +375,16 @@ public class DrawingGlyphRunTests
         string text = string.Concat(inspector.PageText(errors)[0].Split('\n').Take(1));
         Assert.Empty(errors);
         return (PdfPageReader.Read(bytes)[0].Content, text, inspector.Fonts()[0].ToUnicode);
+    }
+
+    // A font with "a" and one more glyph that no character maps to.
+    private static (PdfFont Font, int A, int Extra) FontWithExtraGlyph()
+    {
+        var builder = new TestFontBuilder();
+        builder.MapCharacters("a");
+        int extra = builder.AddGlyph(500, TestFontBuilder.Box(50, 0, 450, 500));
+        var font = PdfFont.FromBytes(builder.Build());
+        return (font, font.Font.CharacterMap.GlyphFor('a'), extra);
     }
 
     private static (PdfFont Font, Dictionary<char, int> Glyphs) Font(string characters)

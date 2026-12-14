@@ -895,7 +895,9 @@ public class PdfDocument
             unused.AddRange(root.Chain.Skip(chain));
         }
 
-        // Imported pages keep the content they were copied with (WR-036).
+        // Imported pages keep the content they were copied with (WR-036). The pages share one glyph map per caller
+        // font, so a glyph reads back the same on every page.
+        _embeddedFonts.StartSave();
         var contents = new PdfPageContent?[visible.Count];
         var sinks = new PageDrawSink?[visible.Count];
         for (int i = 0; i < visible.Count; i++)
@@ -1115,20 +1117,15 @@ public class PdfDocument
         return number;
     }
 
-    // Writes each caller font the save draws with: its glyphs from every page (the first text recorded for a glyph is
+    // Writes each caller font the save draws with: its glyphs from every page (the first text drawn for a glyph is
     // kept), and its five objects, appended after every existing object at the first save that uses the face and
     // rewritten by later saves (WR-039, WR-002).
     private void RegisterEmbeddedFonts(IReadOnlyList<PageDrawSink?> sinks)
     {
         foreach (var face in _embeddedFonts.Faces)
         {
-            var used = new SortedDictionary<int, string>();
-            foreach (var sink in sinks)
-            {
-                if (sink is null || !sink.Faces.Contains(face)) continue;
-                foreach (var (glyph, text) in sink.GlyphsOf(face))
-                    if (!used.ContainsKey(glyph)) used[glyph] = text;
-            }
+            if (!sinks.Any(sink => sink is not null && sink.Faces.Contains(face))) continue;
+            var used = new SortedDictionary<int, string>(_embeddedFonts.Glyphs(face));
             if (used.Count == 0) continue;
 
             if (face.Objects is null)

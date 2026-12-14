@@ -100,8 +100,8 @@ public sealed class PdfPageDrawing
     /// <exception cref="ArgumentNullException"><paramref name="font"/>, <paramref name="run"/>, or
     /// <paramref name="color"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The font size is not a finite number greater than zero, a
-    /// coordinate is not finite, a colour channel or the opacity is outside 0 to 1, or a glyph ID is not in the
-    /// font.</exception>
+    /// coordinate is not finite, a colour channel or the opacity is outside 0 to 1, a glyph ID is not in the font, or
+    /// at this font size the run's advances and offsets place a glyph at a position that is not finite.</exception>
     /// <exception cref="InvalidOperationException">The surface draws a pattern's cell.</exception>
     [AddedVersion("1.3.0")]
     [Description("Draws a run of chosen and placed glyphs in one colour.")]
@@ -122,6 +122,8 @@ public sealed class PdfPageDrawing
         }
         if (IsCell) throw new InvalidOperationException("Glyph runs cannot be drawn in a pattern's cell.");
         if (run.GlyphIds.Count == 0) return;
+        var adjustments = GlyphRunSyntax.Adjustments(font, fontSize, run)
+            ?? throw new ArgumentOutOfRangeException(nameof(run), "At this font size, the run's advances and offsets place a glyph where no finite number can.");
 
         var state = GraphicsStateResource.For(opacity, 1);
         bool flip = Origin == PdfDrawingOrigin.TopLeft;
@@ -129,7 +131,7 @@ public sealed class PdfPageDrawing
         {
             GraphicsStateResource.Append(sb, sink, state);
             DrawingSyntax.AppendColor(sb, color, stroke: false);
-            GlyphRunSyntax.Append(sb, sink, font, fontSize, run, x, y, flip);
+            GlyphRunSyntax.Append(sb, sink, font, fontSize, run, adjustments, x, y, flip);
         });
     }
 

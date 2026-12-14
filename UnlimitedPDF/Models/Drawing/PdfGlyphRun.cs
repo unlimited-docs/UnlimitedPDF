@@ -22,7 +22,9 @@ public sealed class PdfGlyphRun
     /// <param name="offsetsY">Each glyph's move up from the baseline, in points, or null for none.</param>
     /// <exception cref="ArgumentNullException"><paramref name="glyphIds"/>, <paramref name="advances"/>,
     /// <paramref name="text"/>, or <paramref name="clusters"/> is null.</exception>
-    /// <exception cref="ArgumentException">A list does not have one entry per glyph.</exception>
+    /// <exception cref="ArgumentException">A list does not have one entry per glyph, the run has glyphs but no text,
+    /// or no glyph's cluster starts at the beginning of the text, which would leave its first characters to no
+    /// glyph.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A glyph ID is negative or above 65,535, an advance or offset is
     /// not finite, or a cluster index is outside the text.</exception>
     [AddedVersion("1.3.0")]
@@ -34,7 +36,7 @@ public sealed class PdfGlyphRun
         if (clusters is null) throw new ArgumentNullException(nameof(clusters));
         Text = text ?? throw new ArgumentNullException(nameof(text));
 
-        GlyphIds = glyphIds.ToArray();
+        GlyphIds = Array.AsReadOnly(glyphIds.ToArray());
         int count = GlyphIds.Count;
         Advances = Same(advances.ToArray(), count, nameof(advances));
         Clusters = Same(clusters.ToArray(), count, nameof(clusters));
@@ -51,6 +53,10 @@ public sealed class PdfGlyphRun
             Guard.Finite(OffsetsX[i], nameof(offsetsX));
             Guard.Finite(OffsetsY[i], nameof(offsetsY));
         }
+        // Every character belongs to a glyph, so the drawn text copies and searches as the run's text (AC-11, D-010).
+        if (count > 0 && text.Length == 0) throw new ArgumentException("A run with glyphs needs the text they stand for.", nameof(text));
+        if (count > 0 && Clusters.Min() != 0)
+            throw new ArgumentException("A cluster must start at index 0, so the text's first characters belong to a glyph.", nameof(clusters));
     }
 
     #endregion
@@ -59,11 +65,11 @@ public sealed class PdfGlyphRun
 
     #region Private Methods
 
-    private static T[] Same<T>(T[] values, int count, string paramName)
+    private static IReadOnlyList<T> Same<T>(T[] values, int count, string paramName)
     {
         if (values.Length != count)
             throw new ArgumentException($"The list has {values.Length} entries; the run has {count} glyphs.", paramName);
-        return values;
+        return Array.AsReadOnly(values);
     }
 
     #endregion
