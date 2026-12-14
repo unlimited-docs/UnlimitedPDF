@@ -9,8 +9,8 @@ internal sealed class DrawingResources
     #region Fields and Constants
 
     private readonly Dictionary<string, (string Name, DrawingResource Resource)> _byKey = new(StringComparer.Ordinal);
-    private readonly List<(string Name, DrawingResource Resource)> _ordered = new();
     private readonly Dictionary<string, int> _counts = new(StringComparer.Ordinal);
+    private readonly List<(string Name, DrawingResource Resource)> _ordered = new();
 
     #endregion
 
@@ -96,5 +96,4 @@ internal abstract class DrawingResource
 /// </summary>
 /// <param name="ObjectFor">Returns the object number of a drawing resource.</param>
 /// <param name="ImageFor">Returns the object number of an image.</param>
-/// <param name="FontFor">Returns the object number of an embedded face's font dictionary.</param>
-internal sealed record DrawingObjectWriter(Func<DrawingResource, int> ObjectFor, Func<PdfImageData, int> ImageFor, Func<EmbeddedFace, int> FontFor);
+internal sealed record DrawingObjectWriter(Func<DrawingResource, int> ObjectFor, Func<PdfImageData, int> ImageFor);

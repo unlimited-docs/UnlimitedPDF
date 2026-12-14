@@ -38,18 +38,18 @@ public abstract class PdfGradient
     #region Properties, Indexers
 
     /// <summary>
-    /// Gets or sets whether the start colour continues before the gradient's start. The default is true.
-    /// </summary>
-    [AddedVersion("1.3.0")]
-    [Description("Gets or sets whether the start colour continues before the gradient's start.")]
-    public bool ExtendStart { get; set; } = true;
-
-    /// <summary>
     /// Gets or sets whether the end colour continues after the gradient's end. The default is true.
     /// </summary>
     [AddedVersion("1.3.0")]
     [Description("Gets or sets whether the end colour continues after the gradient's end.")]
     public bool ExtendEnd { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets whether the start colour continues before the gradient's start. The default is true.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets or sets whether the start colour continues before the gradient's start.")]
+    public bool ExtendStart { get; set; } = true;
 
     /// <summary>
     /// Gets the stops, in ascending order of offset.

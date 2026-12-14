@@ -82,10 +82,13 @@ internal sealed class PageDrawSink
     #region Properties, Indexers
 
     /// <summary>
-    /// Gets the standard fonts the page uses, in resource-name order.
+    /// Gets the drawing resources (graphics states, shadings, patterns) the page names (WR-043).
     /// </summary>
     public DrawingResources Drawing { get; } = new();
 
+    /// <summary>
+    /// Gets the standard fonts the page uses, in resource-name order.
+    /// </summary>
     public EmbeddedFonts EmbeddedFonts { get; }
 
     /// <summary>

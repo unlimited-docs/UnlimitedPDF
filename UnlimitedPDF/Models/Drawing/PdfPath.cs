@@ -50,10 +50,10 @@ public sealed class PdfPath
     [Description("Adds a closed ellipse subpath that fits a box.")]
     public PdfPath AddEllipse(double x, double y, double width, double height)
     {
-        Finite(x, nameof(x));
-        Finite(y, nameof(y));
-        NonNegative(width, nameof(width));
-        NonNegative(height, nameof(height));
+        Guard.Finite(x, nameof(x));
+        Guard.Finite(y, nameof(y));
+        Guard.NonNegative(width, nameof(width));
+        Guard.NonNegative(height, nameof(height));
 
         double rx = width / 2, ry = height / 2, cx = x + rx, cy = y + ry, kx = rx * Kappa, ky = ry * Kappa;
         MoveTo(cx + rx, cy);
@@ -77,10 +77,10 @@ public sealed class PdfPath
     [Description("Adds a closed rectangle subpath.")]
     public PdfPath AddRectangle(double x, double y, double width, double height)
     {
-        Finite(x, nameof(x));
-        Finite(y, nameof(y));
-        NonNegative(width, nameof(width));
-        NonNegative(height, nameof(height));
+        Guard.Finite(x, nameof(x));
+        Guard.Finite(y, nameof(y));
+        Guard.NonNegative(width, nameof(width));
+        Guard.NonNegative(height, nameof(height));
 
         MoveTo(x, y);
         LineTo(x + width, y);
@@ -121,12 +121,12 @@ public sealed class PdfPath
     [Description("Adds a cubic Bezier curve from the current point to an end point through two control points.")]
     public PdfPath CurveTo(double x1, double y1, double x2, double y2, double x, double y)
     {
-        Finite(x1, nameof(x1));
-        Finite(y1, nameof(y1));
-        Finite(x2, nameof(x2));
-        Finite(y2, nameof(y2));
-        Finite(x, nameof(x));
-        Finite(y, nameof(y));
+        Guard.Finite(x1, nameof(x1));
+        Guard.Finite(y1, nameof(y1));
+        Guard.Finite(x2, nameof(x2));
+        Guard.Finite(y2, nameof(y2));
+        Guard.Finite(x, nameof(x));
+        Guard.Finite(y, nameof(y));
         EnsureOpen(nameof(CurveTo));
         _segments.Add(new PathSegment(PathSegmentKind.Curve, new[] { x1, y1, x2, y2, x, y }));
         return this;
@@ -144,8 +144,8 @@ public sealed class PdfPath
     [Description("Adds a straight line from the current point to an end point.")]
     public PdfPath LineTo(double x, double y)
     {
-        Finite(x, nameof(x));
-        Finite(y, nameof(y));
+        Guard.Finite(x, nameof(x));
+        Guard.Finite(y, nameof(y));
         EnsureOpen(nameof(LineTo));
         _segments.Add(new PathSegment(PathSegmentKind.Line, new[] { x, y }));
         return this;
@@ -162,8 +162,8 @@ public sealed class PdfPath
     [Description("Starts a new subpath at a point.")]
     public PdfPath MoveTo(double x, double y)
     {
-        Finite(x, nameof(x));
-        Finite(y, nameof(y));
+        Guard.Finite(x, nameof(x));
+        Guard.Finite(y, nameof(y));
         _segments.Add(new PathSegment(PathSegmentKind.Move, new[] { x, y }));
         _open = true;
         return this;
@@ -182,18 +182,6 @@ public sealed class PdfPath
     #endregion
 
     #region Private Methods
-
-    private static void Finite(double value, string paramName)
-    {
-        if (double.IsNaN(value) || double.IsInfinity(value))
-            throw new ArgumentOutOfRangeException(paramName, value, "The value must be a finite number of points.");
-    }
-
-    private static void NonNegative(double value, string paramName)
-    {
-        if (double.IsNaN(value) || double.IsInfinity(value) || value < 0)
-            throw new ArgumentOutOfRangeException(paramName, value, "The value must be a finite number of points, zero or greater.");
-    }
 
     private void EnsureOpen(string method)
     {

@@ -183,6 +183,39 @@ public class DocumentPropertiesTests
         Assert.Equal("Third", Text(third, thirdInfo, "Title"));
     }
 
+    [Fact]
+    public void Clearing_every_property_between_saves_leaves_the_information_out()
+    {
+        // The object an earlier save wrote stays, emptied, but the trailer no longer points at it (review C-05).
+        var document = new PdfDocument { Title = "First" };
+        document.AddPage();
+        Save(document);
+
+        document.Title = null;
+        var file = PdfFile.FromBytes(PdfPageReader.SaveBytes(document));
+
+        Assert.False(file.Source.Objects.Trailer.ContainsKey("Info"));
+    }
+
+    [Fact]
+    public void A_metadata_source_set_after_a_save_reuses_the_information_object()
+    {
+        // The copied information used to get a second object, leaving the first one, with the earlier title, in the
+        // file without a reference (review C-05).
+        var document = new PdfDocument { Title = "Earlier" };
+        document.AddPage();
+        Save(document);
+
+        document.Title = null;
+        document.MetadataSource = PdfFile.FromBytes(SourceWithMetadata());
+        byte[] bytes = PdfPageReader.SaveBytes(document);
+        var file = PdfFile.FromBytes(bytes);
+
+        Assert.Equal("Old title", Text(file, Assert.IsType<PdfReadDictionary>(file.Source.Objects.Resolve(file.Source.Objects.Trailer["Info"])), "Title"));
+        Assert.DoesNotContain(Convert.ToHexString(Encoding.ASCII.GetBytes("Earlier")), Encoding.Latin1.GetString(bytes), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Earlier", Encoding.Latin1.GetString(bytes), StringComparison.Ordinal);
+    }
+
     #endregion
 
     #region Private Methods

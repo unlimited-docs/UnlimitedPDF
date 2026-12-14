@@ -11,9 +11,6 @@ internal sealed class PdfCatalog
     }
 
     /// <summary>
-    /// Gets or sets the copied XMP metadata stream, or null when the document has none (WR-040).
-    /// </summary>
-    /// <summary>
     /// Gets or sets whether viewers show the document's title rather than its file name (<c>/DisplayDocTitle</c>).
     /// </summary>
     public bool DisplayDocTitle { get; set; }
@@ -23,6 +20,9 @@ internal sealed class PdfCatalog
     /// </summary>
     public string? Language { get; set; }
 
+    /// <summary>
+    /// Gets or sets the copied XMP metadata stream, or null when the document has none (WR-040).
+    /// </summary>
     public PdfIndirectReference? Metadata { get; set; }
 
     /// <summary>

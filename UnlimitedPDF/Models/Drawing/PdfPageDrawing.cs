@@ -16,11 +16,11 @@ public sealed class PdfPageDrawing
     /// </summary>
     internal const int MaxSaveDepth = 28;
 
-    private readonly List<DrawingClip> _clips = new();
-    private readonly double _pageHeight;
     private readonly Action<DrawingCommand> _add;
-    private readonly Stack<(PdfMatrix Matrix, int ClipCount)> _saved = new();
+    private readonly List<DrawingClip> _clips = new();
     private PdfMatrix _matrix;
+    private readonly double _pageHeight;
+    private readonly Stack<(PdfMatrix Matrix, int ClipCount)> _saved = new();
 
     #endregion
 
@@ -247,7 +247,7 @@ public sealed class PdfPageDrawing
         EnsureRule(rule);
 
         var cell = pattern.Cell();
-        var resource = new PatternResource(cell, pattern.Width, pattern.Height, pattern.Placement(Origin).Then(_matrix));
+        var resource = new PatternResource(cell, pattern.Width, pattern.Height, Combine(pattern.Placement(Origin), _matrix, nameof(pattern)));
 
         Record((sb, context) =>
         {
@@ -321,7 +321,7 @@ public sealed class PdfPageDrawing
     [AddedVersion("1.3.0")]
     [Description("Rotates later drawing by an angle in degrees around a centre point.")]
     public void Rotate(double degrees, double centerX = 0, double centerY = 0) =>
-        Transform(PdfMatrix.CreateRotation(degrees, centerX, centerY));
+        Apply(PdfMatrix.CreateRotation(degrees, centerX, centerY), nameof(degrees));
 
     /// <summary>
     /// Saves the current transform and clips, for the matching <see cref="Restore"/>.
@@ -344,7 +344,7 @@ public sealed class PdfPageDrawing
     /// <exception cref="ArgumentOutOfRangeException">A factor is not finite.</exception>
     [AddedVersion("1.3.0")]
     [Description("Scales later drawing by a horizontal and a vertical factor.")]
-    public void Scale(double scaleX, double scaleY) => Transform(PdfMatrix.CreateScale(scaleX, scaleY));
+    public void Scale(double scaleX, double scaleY) => Apply(PdfMatrix.CreateScale(scaleX, scaleY), nameof(scaleX));
 
     /// <summary>
     /// Strokes <paramref name="path"/> with a colour.
@@ -382,7 +382,7 @@ public sealed class PdfPageDrawing
     /// <param name="matrix">The transform.</param>
     [AddedVersion("1.3.0")]
     [Description("Applies a matrix to later drawing, before the transform already in force.")]
-    public void Transform(PdfMatrix matrix) => _matrix = matrix.Then(_matrix);
+    public void Transform(PdfMatrix matrix) => Apply(matrix, nameof(matrix));
 
     /// <summary>
     /// Moves later drawing by (<paramref name="x"/>, <paramref name="y"/>) points.
@@ -392,7 +392,7 @@ public sealed class PdfPageDrawing
     /// <exception cref="ArgumentOutOfRangeException">A value is not finite.</exception>
     [AddedVersion("1.3.0")]
     [Description("Moves later drawing by a horizontal and a vertical distance in points.")]
-    public void Translate(double x, double y) => Transform(PdfMatrix.CreateTranslation(x, y));
+    public void Translate(double x, double y) => Apply(PdfMatrix.CreateTranslation(x, y), nameof(x));
 
     #endregion
 
@@ -438,31 +438,42 @@ public sealed class PdfPageDrawing
             throw new ArgumentOutOfRangeException(paramName, opacity, "The opacity must be a number from 0 to 1.");
     }
 
-    /// <summary>
-    /// Records a drawing command with the clips and transform in force now.
-    /// </summary>
-    /// <param name="body">Writes the command's own operators.</param>
-    internal void Record(Action<StringBuilder, DrawingContext> body) =>
-        _add(new DrawingCommand(_clips.ToArray(), _matrix, body));
-
-    /// <summary>
-    /// Returns the segments of a path that may be drawn, or throws.
-    /// </summary>
-    internal static PathSegment[] Segments(PdfPath path)
-    {
-        if (path is null) throw new ArgumentNullException(nameof(path));
-        if (path.IsEmpty) throw new ArgumentException("The path has no segments.", nameof(path));
-        return path.Snapshot();
-    }
-
     #endregion
 
     #region Private Methods
+
+    // Puts a transform in force before the current one; the current one is kept when the result is not finite.
+    private void Apply(PdfMatrix matrix, string paramName) => _matrix = Combine(matrix, _matrix, paramName);
+
+    // Combines two transforms, naming the caller's parameter when finite values multiply past what a number holds.
+    private static PdfMatrix Combine(PdfMatrix first, PdfMatrix then, string paramName)
+    {
+        try
+        {
+            return first.Then(then);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            throw new ArgumentOutOfRangeException(paramName, "Combined with the transform in force, the value gives a transform that is not finite.");
+        }
+    }
 
     private static void EnsureRule(PdfFillRule rule)
     {
         if (!Enum.IsDefined(typeof(PdfFillRule), rule))
             throw new ArgumentOutOfRangeException(nameof(rule), rule, "The fill rule is not a defined value.");
+    }
+
+    // Records a drawing command with the clips and transform in force now.
+    private void Record(Action<StringBuilder, DrawingContext> body) =>
+        _add(new DrawingCommand(_clips.ToArray(), _matrix, body));
+
+    // Returns the segments of a path that may be drawn, or throws.
+    private static PathSegment[] Segments(PdfPath path)
+    {
+        if (path is null) throw new ArgumentNullException(nameof(path));
+        if (path.IsEmpty) throw new ArgumentException("The path has no segments.", nameof(path));
+        return path.Snapshot();
     }
 
     #endregion

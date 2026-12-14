@@ -1,0 +1,82 @@
+using System.Reflection;
+using UnlimitedPDF.Models.Internal.Drawing;
+using UnlimitedPDF.Tests.Support;
+
+namespace UnlimitedPDF.Tests;
+
+/// <summary>
+/// A drawing call that fails leaves the surface and the document as they were (A08, A10; review SEC-05, SEC-06).
+/// </summary>
+public class DrawingFailureTests
+{
+    #region Methods
+
+    #region Public Methods
+
+    [Fact]
+    public void A_transform_that_overflows_names_the_caller_parameter_and_keeps_the_current_one()
+    {
+        var drawing = new PdfDocument().AddPage().Drawing;
+        drawing.Scale(1e200, 1e200);
+        var before = drawing.CurrentTransform;
+
+        Assert.Equal("scaleX", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.Scale(1e200, 1e200)).ParamName);
+        Assert.Equal("matrix", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.Transform(new PdfMatrix(1e200, 0, 0, 1e200, 0, 0))).ParamName);
+        Assert.Equal("x", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.Translate(double.MaxValue, 0)).ParamName);
+        Assert.Equal(before, drawing.CurrentTransform);
+
+        // On a top-left surface the pattern's placement moves by the cell height, which overflows under the scale.
+        var topLeft = new PdfDocument().AddPage().GetDrawing(PdfDrawingOrigin.TopLeft);
+        topLeft.Scale(1e200, 1e200);
+        var pattern = new PdfTilingPattern(1e200, 1e200, cell => cell.Fill(new PdfPath().AddRectangle(0, 0, 1, 1), PdfColor.Black));
+        Assert.Equal("pattern", Assert.Throws<ArgumentOutOfRangeException>(() => topLeft.Fill(new PdfPath().AddRectangle(0, 0, 1, 1), pattern)).ParamName);
+    }
+
+    [Fact]
+    public void A_resource_that_fails_to_write_leaves_no_object_behind()
+    {
+        var document = new PdfDocument { CompressStreams = false };
+        document.AddPage().AddText("Kept", 72, 72);
+        var register = typeof(PdfDocument).GetMethod("RegisterDrawing", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        // The failing resource first registers one it refers to, then throws: neither may stay in the file.
+        var error = Assert.Throws<TargetInvocationException>(() => register.Invoke(document, new object[] { new Failing() }));
+        Assert.IsType<InvalidOperationException>(error.InnerException);
+
+        byte[] pdf = PdfPageReader.SaveBytes(document);
+        Assert.Empty(PdfStructureChecker.Check(pdf));
+        Assert.DoesNotContain("/Inner true", System.Text.Encoding.Latin1.GetString(pdf));
+        // The resource it referred to registers again from scratch, once.
+        int inner = (int)register.Invoke(document, new object[] { new Inner() })!;
+        Assert.Equal(inner, (int)register.Invoke(document, new object[] { new Inner() })!);
+    }
+
+    #endregion
+
+    #endregion
+
+    #region Nested Types
+
+    private sealed class Inner : DrawingResource
+    {
+        public override string? Category => null;
+        public override string Key => "test:inner";
+        public override string Prefix => "T";
+        public override (string Dictionary, byte[]? Stream) Write(DrawingObjectWriter writer) => ("<< /Inner true >>", null);
+    }
+
+    private sealed class Failing : DrawingResource
+    {
+        public override string? Category => null;
+        public override string Key => "test:failing";
+        public override string Prefix => "T";
+
+        public override (string Dictionary, byte[]? Stream) Write(DrawingObjectWriter writer)
+        {
+            writer.ObjectFor(new Inner());
+            throw new InvalidOperationException("Failed on purpose.");
+        }
+    }
+
+    #endregion
+}

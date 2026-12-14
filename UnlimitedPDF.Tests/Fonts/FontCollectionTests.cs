@@ -68,6 +68,19 @@ public class FontCollectionTests
     }
 
     [Fact]
+    public void A_file_that_is_not_a_font_says_so_whatever_the_face_index()
+    {
+        // The face is checked after the file type, so a web font is reported as one (review C-04).
+        byte[] woff = new byte[64];
+        "wOFF"u8.CopyTo(woff);
+
+        var error = Assert.Throws<PdfFontException>(() => PdfFont.FromBytes(woff, new PdfFontLoadOptions { FaceIndex = 1 }));
+        Assert.Contains("web font", error.Message);
+        Assert.Throws<PdfFontException>(() => PdfFont.GetEmbeddingPermission(woff, 1));
+        Assert.Equal("faceIndex", Assert.Throws<ArgumentOutOfRangeException>(() => PdfFont.GetEmbeddingPermission(Face("Alpha Sans", "A"), 1)).ParamName);
+    }
+
+    [Fact]
     public void A_negative_face_index_is_refused_when_set()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new PdfFontLoadOptions { FaceIndex = -1 });

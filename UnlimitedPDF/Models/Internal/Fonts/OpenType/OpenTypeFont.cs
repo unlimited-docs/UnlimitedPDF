@@ -108,10 +108,12 @@ internal sealed class OpenTypeFont
     /// </summary>
     /// <param name="bytes">The font file bytes.</param>
     /// <param name="faceIndex">The face to read: 0 for a single font or a collection's first face.</param>
+    /// <param name="indexName">The caller's parameter that gave the face, for the exception.</param>
+    /// <param name="indexHint">A sentence added to the exception's message, or empty.</param>
     /// <returns>The parsed font.</returns>
-    /// <exception cref="PdfFontException">The data is not a supported font or is damaged.</exception>
+    /// <exception cref="PdfFontException">The data is not a supported font or is damaged; checked before the face.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The file has no face <paramref name="faceIndex"/>.</exception>
-    public static OpenTypeFont Parse(byte[] bytes, int faceIndex = 0)
+    public static OpenTypeFont Parse(byte[] bytes, int faceIndex = 0, string indexName = "faceIndex", string indexHint = "")
     {
         var data = new FontBytes(bytes);
         if (bytes.Length < 12) throw Unsupported("The data is too short to be a font.");
@@ -126,19 +128,11 @@ internal sealed class OpenTypeFont
             if (faceCount == 0 || faceCount > MaxFaces) throw FontBytes.Corrupt($"is a collection with an invalid face count ({faceCount})");
             faces = (int)faceCount;
             data.Require(12, 4L * faces, "the collection's face offsets");
-            if (faceIndex >= 0 && faceIndex < faces)
-            {
-                long offset = data.U32(12 + 4 * faceIndex);
-                data.Require(offset, 12, "a face's table directory");
-                directory = (int)offset;
-            }
-        }
-        if (faceIndex < 0 || faceIndex >= faces)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(faceIndex),
-                faceIndex,
-                faces == 1 ? "The font file holds one face, number 0." : $"The font collection holds {faces} faces, numbered 0 to {faces - 1}.");
+            if (faceIndex < 0 || faceIndex >= faces)
+                throw new ArgumentOutOfRangeException(indexName, faceIndex, $"The font collection holds {faces} faces, numbered 0 to {faces - 1}.{indexHint}");
+            long offset = data.U32(12 + 4 * faceIndex);
+            data.Require(offset, 12, "a face's table directory");
+            directory = (int)offset;
         }
 
         uint version = data.U32(directory);
@@ -156,6 +150,10 @@ internal sealed class OpenTypeFont
             default:
                 throw Unsupported("The data is not a TrueType or OpenType font (.ttf or .otf).");
         }
+
+        // A single font's face is checked once the data is known to be a font, so other files say what they are.
+        if (faces == 1 && faceIndex != 0)
+            throw new ArgumentOutOfRangeException(indexName, faceIndex, "The font file holds one face, number 0." + indexHint);
 
         int count = data.U16(directory + 4);
         if (count == 0 || count > MaxTables) throw FontBytes.Corrupt($"has an invalid table count ({count})");

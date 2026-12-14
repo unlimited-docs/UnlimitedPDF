@@ -237,15 +237,7 @@ public sealed class PdfFont
     private static PdfFont Load(byte[] data, LoadSettings settings, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        OpenTypeFont font;
-        try
-        {
-            font = OpenTypeFont.Parse(data, settings.FaceIndex);
-        }
-        catch (ArgumentOutOfRangeException error)
-        {
-            throw new ArgumentOutOfRangeException("options", settings.FaceIndex, error.Message.Substring(0, error.Message.IndexOf(" (Parameter", StringComparison.Ordinal)) + " Set PdfFontLoadOptions.FaceIndex to one of them.");
-        }
+        var font = OpenTypeFont.Parse(data, settings.FaceIndex, "options", " Set PdfFontLoadOptions.FaceIndex to one of them.");
         CheckEmbedding(font, settings.IgnoreEmbeddingRestrictions);
 
         // A variable font with a weight axis draws the requested weight, limited to the axis range (WR-039); any

@@ -8,9 +8,9 @@ public sealed class PdfStrokeStyle
 {
     #region Fields and Constants
 
+    private PdfLineCap _cap = PdfLineCap.Butt;
     private double[]? _dash;
     private double _dashPhase;
-    private PdfLineCap _cap = PdfLineCap.Butt;
     private PdfLineJoin _join = PdfLineJoin.Miter;
     private double _miterLimit = 10;
     private double _width = 1;

@@ -4,8 +4,8 @@ public class PdfDocument
 {
     #region Fields and Constants
 
-    private readonly PdfHeader _fileHeader;
     private readonly Dictionary<string, int> _drawingObjects = new(StringComparer.Ordinal);
+    private readonly PdfHeader _fileHeader;
     private readonly Dictionary<string, int> _imageObjects = new(StringComparer.Ordinal);
     private readonly Dictionary<PdfFile, Dictionary<int, int>> _importedObjects = new();
     private readonly List<PageImport> _imports = new();
@@ -20,13 +20,14 @@ public class PdfDocument
     private readonly FontList _fontFallback = new();
     private double _bodyMarginBottom;
     private double _bodyMarginTop;
-    private PageEntry? _flowRoot;
-    private PageDimensions? _flowRootSize;
-    private PdfRawObject? _infoObject;
     private List<(string Key, PdfReadValue Value)>? _copiedInfo;
     private byte[]? _copiedInfoBody;
     private byte[]? _copiedMetadataBody;
     private byte[]? _copiedMetadataStream;
+    private PageEntry? _flowRoot;
+    private PageDimensions? _flowRootSize;
+    private bool _infoListed;
+    private PdfRawObject? _infoObject;
     private string? _language;
     private int _layoutVersion;
     private PagePlanner? _livePlanner;
@@ -501,7 +502,9 @@ public class PdfDocument
 
         if (own.Count == 0)
         {
+            // An object an earlier save wrote keeps its number; with nothing to say it is left out of the trailer.
             if (_infoObject is not null) _infoObject.Body = _copiedInfoBody ?? Encoding.ASCII.GetBytes("<< >>");
+            _infoListed = _copiedInfoBody is not null;
             return false;
         }
 
@@ -512,6 +515,7 @@ public class PdfDocument
         byte[] body = Encoding.ASCII.GetBytes(sb.ToString());
         if (_infoObject is null) _infoObject = AddRawObject(body);
         else _infoObject.Body = body;
+        _infoListed = true;
         return true;
     }
 
@@ -574,7 +578,9 @@ public class PdfDocument
                     PdfValueWriter.AppendDictionary(sb, entries, noReferences);
                     _copiedInfo = entries;
                     _copiedInfoBody = Encoding.ASCII.GetBytes(sb.ToString());
-                    _infoObject = AddRawObject(_copiedInfoBody);
+                    // An earlier save's object for the caller's properties is reused, so no copy of it is left behind.
+                    if (_infoObject is null) _infoObject = AddRawObject(_copiedInfoBody);
+                    else _infoObject.Body = _copiedInfoBody;
                 }
             }
 
@@ -1124,8 +1130,6 @@ public class PdfDocument
         _standardFontObjects[font] = number;
     }
 
-    // Appends the image, and its mask unless an identical mask is already stored, as new objects numbered after every
-    // existing object, keeping object numbers contiguous in body order as the xref table requires (WR-002).
     // Stores a drawing resource once per document, with the resources and images it refers to (WR-043). Its object
     // number is taken before it writes itself, so resources that refer to each other get numbers in a stable order.
     private int RegisterDrawing(DrawingResource resource)
@@ -1143,15 +1147,30 @@ public class PdfDocument
             {
                 RegisterImage(image);
                 return _imageObjects[image.ContentKey];
-            },
-            face => face.Objects![0]);
-        var (dictionary, stream) = resource.Write(writer);
+            });
+        (string Dictionary, byte[]? Stream) written;
+        try
+        {
+            written = resource.Write(writer);
+        }
+        catch
+        {
+            // Nothing half-registered stays behind: the resource and every object, resource, and image numbered after
+            // it were added by this call, so they all go and the numbers stay contiguous (A08).
+            _objects.Objects.RemoveAll(o => o.ObjectNumber >= number);
+            foreach (var key in _drawingObjects.Where(entry => entry.Value >= number).Select(entry => entry.Key).ToList()) _drawingObjects.Remove(key);
+            foreach (var key in _imageObjects.Where(entry => entry.Value >= number).Select(entry => entry.Key).ToList()) _imageObjects.Remove(key);
+            throw;
+        }
+        var (dictionary, stream) = written;
         int index = _objects.Objects.IndexOf(placeholder);
         if (stream is null) placeholder.Content = dictionary;
         else _objects.Objects[index] = new DrawingStreamObject(number, dictionary, stream);
         return number;
     }
 
+    // Appends the image, and its mask unless an identical mask is already stored, as new objects numbered after every
+    // existing object, keeping object numbers contiguous in body order as the xref table requires (WR-002).
     private void RegisterImage(PdfImageData image)
     {
         if (_imageObjects.ContainsKey(image.ContentKey)) return;
@@ -1269,7 +1288,7 @@ public class PdfDocument
         string.Join(",", _rules.Select(rule => rule.LayoutSignature)));
 
     // The trailer dictionary: the catalog, the size, and the copied document information when there is one (WR-040).
-    private string Trailer(int size) => _infoObject is null
+    private string Trailer(int size) => _infoObject is null || !_infoListed
         ? $"<< /Root 1 0 R /Size {size} >>"
         : $"<< /Root 1 0 R /Size {size} /Info {_infoObject.ObjectNumber} 0 R >>";
 

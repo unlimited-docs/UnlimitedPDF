@@ -111,6 +111,25 @@ public class DrawingGlyphRunTests
     }
 
     [Fact]
+    public void A_glyph_drawn_first_without_text_of_its_own_can_be_mapped_later()
+    {
+        // Glyph 0 comes last in its cluster, with no text of its own; that must not fix its meaning as empty, which
+        // forced every later run of it into an ActualText span and left it out of the font's map (review C-09).
+        var (font, g) = Font("a");
+        var first = new PdfGlyphRun(new[] { g['a'], 0 }, new[] { 6.0, 0.0 }, "a", new[] { 0, 1 });
+        var second = new PdfGlyphRun(new[] { 0 }, new[] { 6.0 }, "x", new[] { 0 });
+
+        var (content, _, toUnicode) = DrawWithMap(d =>
+        {
+            d.DrawGlyphs(font, 10, first, 0, 0, PdfColor.Black);
+            d.DrawGlyphs(font, 10, second, 0, 20, PdfColor.Black);
+        });
+
+        Assert.DoesNotContain("ActualText", content);
+        Assert.Equal("x", toUnicode[0]);
+    }
+
+    [Fact]
     public void A_glyph_seen_again_with_other_text_copies_through_actual_text()
     {
         var (font, g) = Font("a");

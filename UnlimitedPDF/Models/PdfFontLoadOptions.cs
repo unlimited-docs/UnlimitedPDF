@@ -7,9 +7,9 @@ public sealed class PdfFontLoadOptions
 {
     #region Fields and Constants
 
+    private int _faceIndex;
     private long? _maxFileSize;
     private int? _weight;
-    private int _faceIndex;
 
     #endregion
 

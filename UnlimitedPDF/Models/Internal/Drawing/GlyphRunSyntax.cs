@@ -19,8 +19,7 @@ internal static class GlyphRunSyntax
     {
         var used = sink.FaceGlyphs(font, out string resource);
         bool span = Record(font, run, used) != run.Text;
-        // BDC = begin marked content: a /Span whose ActualText (UTF-16BE hex) is the run's text
-        if (span) sb.Append("/Span << /ActualText <FEFF").Append(Convert.ToHexString(Encoding.BigEndianUnicode.GetBytes(run.Text))).Append("> >> BDC\n");
+        if (span) sb.Append(HtmlOperators.ActualTextBegin(run.Text)).Append('\n');
 
         // BT/ET = text object, Tf = font and size, Tm = text position, TJ = show glyphs with spacing, Ts = rise
         sb.Append("BT /").Append(resource).Append(' ').Append(PdfNumber.Format(fontSize)).Append(" Tf 1 0 0 ")
@@ -72,8 +71,10 @@ internal static class GlyphRunSyntax
         var readBack = new StringBuilder();
         for (int i = 0; i < glyphs.Length; i++)
         {
-            used.TryAdd(glyphs[i].Glyph, texts[i]);
-            readBack.Append(used[glyphs[i].Glyph]);
+            // A glyph with no text of its own (a later glyph of its cluster) gives no meaning to keep, so a later run
+            // can still map it; what it reads back as is the meaning it already has, if any.
+            if (texts[i].Length > 0) used.TryAdd(glyphs[i].Glyph, texts[i]);
+            if (used.TryGetValue(glyphs[i].Glyph, out string? meaning)) readBack.Append(meaning);
         }
         return readBack.ToString();
     }
