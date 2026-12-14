@@ -5,7 +5,7 @@ using UnlimitedPDF.Models.Internal.Fonts.OpenType;
 namespace UnlimitedPDF.Tests.Fonts;
 
 /// <summary>
-/// The internal OpenType reader (D-008, D-010, A06): it parses TrueType fonts, rejects font collections, web fonts,
+/// The internal OpenType reader (D-008, D-010, A06): it parses TrueType fonts and collection faces, rejects web fonts
 /// and non-fonts as unsupported, and turns every damaged or hostile input into <see cref="PdfFontException"/> without
 /// hanging or throwing anything else.
 /// </summary>
@@ -62,7 +62,6 @@ public class OpenTypeFontTests
     }
 
     [Theory]
-    [InlineData(new byte[] { 0x74, 0x74, 0x63, 0x66, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 12 }, "font collection")]
     [InlineData(new byte[] { 0x77, 0x4F, 0x46, 0x46, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 12 }, "web font")]
     [InlineData(new byte[] { 0x77, 0x4F, 0x46, 0x32, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 12 }, "web font")]
     [InlineData(new byte[] { 0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x37, 0, 0, 0, 0 }, "not a TrueType or OpenType font")]

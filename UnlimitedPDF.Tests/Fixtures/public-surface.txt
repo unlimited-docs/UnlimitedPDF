@@ -167,7 +167,18 @@ sealed class UnlimitedPDF.PdfFont
   public static UnlimitedPDF.PdfFont FromBytes(System.Byte[] data, UnlimitedPDF.PdfFontLoadOptions? options = null)
   public static UnlimitedPDF.PdfFont FromFile(System.String path, UnlimitedPDF.PdfFontLoadOptions? options = null)
   public static UnlimitedPDF.PdfFont FromStream(System.IO.Stream stream, UnlimitedPDF.PdfFontLoadOptions? options = null)
+  public static UnlimitedPDF.PdfFontEmbedding GetEmbeddingPermission(System.Byte[] data, System.Int32 faceIndex = 0)
   static System.Int64 DefaultMaxFileSize { public get; public set }
+sealed class UnlimitedPDF.PdfFontEmbedding
+  System.Boolean AllowsSubsetting { public get }
+  System.Boolean BitmapOnly { public get }
+  System.Boolean CanEmbed { public get }
+  UnlimitedPDF.PdfFontEmbeddingPermission Permission { public get }
+enum UnlimitedPDF.PdfFontEmbeddingPermission : Int32, System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+  Editable = 3
+  Installable = 0
+  PreviewAndPrint = 2
+  Restricted = 1
 enum UnlimitedPDF.PdfFontErrorReason : Int32, System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
   CorruptData = 1
   EmbeddingRestricted = 3
@@ -180,6 +191,7 @@ class UnlimitedPDF.PdfFontException : System.Exception, System.Runtime.Serializa
   public .ctor(UnlimitedPDF.PdfFontErrorReason reason, System.String message, System.Exception innerException)
 sealed class UnlimitedPDF.PdfFontLoadOptions
   System.Boolean IgnoreEmbeddingRestrictions { public get; public set }
+  System.Int32 FaceIndex { public get; public set }
   System.Nullable<System.Int32> Weight { public get; public set }
   System.Nullable<System.Int64> MaxFileSize { public get; public set }
   public .ctor()

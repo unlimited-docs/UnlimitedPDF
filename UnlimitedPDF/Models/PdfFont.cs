@@ -9,7 +9,8 @@ namespace UnlimitedPDF;
 /// <summary>
 /// A TrueType or OpenType font loaded from a file, stream, or byte array, for drawing text in languages and characters
 /// the built-in fonts lack (WR-039). The font is read and checked once, at load; a PDF embeds only the glyphs its text
-/// uses. Font collections (<c>.ttc</c>) and web fonts (WOFF, WOFF2) are not supported.
+/// uses. A font collection (<c>.ttc</c> or <c>.otc</c>) loads one face, chosen with
+/// <see cref="PdfFontLoadOptions.FaceIndex"/>; web fonts (WOFF, WOFF2) are not supported.
 /// </summary>
 public sealed class PdfFont
 {
@@ -58,12 +59,37 @@ public sealed class PdfFont
     #region Public Methods
 
     /// <summary>
+    /// Reads what a font's own embedding permission allows, without loading the font (PR-022): its usage permission,
+    /// whether it may be subset, whether it allows only bitmap embedding, and so whether the library embeds it without
+    /// <see cref="PdfFontLoadOptions.IgnoreEmbeddingRestrictions"/>.
+    /// </summary>
+    /// <param name="data">The font file bytes (.ttf, .otf, .ttc, or .otc).</param>
+    /// <param name="faceIndex">The face of a font collection, counting from 0; 0 for a single font.</param>
+    /// <returns>The embedding permission.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="data"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The file has no face <paramref name="faceIndex"/>.</exception>
+    /// <exception cref="PdfFontException">The data is not a supported font, is damaged, or is over the size
+    /// limit.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Reads what a font's own embedding permission allows, without loading the font.")]
+    public static PdfFontEmbedding GetEmbeddingPermission(byte[] data, int faceIndex = 0)
+    {
+        if (data is null) throw new ArgumentNullException(nameof(data));
+        CheckSize(data.Length, DefaultMaxFileSize);
+        ushort fsType = OpenTypeFont.Parse(data, faceIndex).FsType;
+        var permission = Permission(fsType);
+        bool bitmapOnly = (fsType & BitmapOnly) != 0;
+        return new PdfFontEmbedding(permission, allowsSubsetting: (fsType & NoSubsetting) == 0, bitmapOnly, canEmbed: permission != PdfFontEmbeddingPermission.Restricted && !bitmapOnly);
+    }
+
+    /// <summary>
     /// Loads a font from a byte array. The array is copied.
     /// </summary>
-    /// <param name="data">The font file bytes (.ttf or .otf).</param>
+    /// <param name="data">The font file bytes (.ttf, .otf, .ttc, or .otc).</param>
     /// <param name="options">Load options, or null for the defaults.</param>
     /// <returns>The font.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="data"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The data is a font collection with no face <see cref="PdfFontLoadOptions.FaceIndex"/>.</exception>
     /// <exception cref="PdfFontException">The data is not a supported font, is damaged, is over the size limit, may not
     /// be embedded, or lacks the requested weight.</exception>
     [AddedVersion("1.1.0")]
@@ -79,10 +105,11 @@ public sealed class PdfFont
     /// <summary>
     /// Loads a font from a file.
     /// </summary>
-    /// <param name="path">The path of the font file (.ttf or .otf).</param>
+    /// <param name="path">The path of the font file (.ttf, .otf, .ttc, or .otc).</param>
     /// <param name="options">Load options, or null for the defaults.</param>
     /// <returns>The font.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The data is a font collection with no face <see cref="PdfFontLoadOptions.FaceIndex"/>.</exception>
     /// <exception cref="PdfFontException">The file is not a supported font, is damaged, is over the size limit, may not
     /// be embedded, or lacks the requested weight.</exception>
     [AddedVersion("1.1.0")]
@@ -99,11 +126,12 @@ public sealed class PdfFont
     /// <summary>
     /// Asynchronously loads a font from a file.
     /// </summary>
-    /// <param name="path">The path of the font file (.ttf or .otf).</param>
+    /// <param name="path">The path of the font file (.ttf, .otf, .ttc, or .otc).</param>
     /// <param name="options">Load options, or null for the defaults.</param>
     /// <param name="cancellationToken">A token that cancels the load.</param>
     /// <returns>The font.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The data is a font collection with no face <see cref="PdfFontLoadOptions.FaceIndex"/>.</exception>
     /// <exception cref="PdfFontException">The file is not a supported font, is damaged, is over the size limit, may not
     /// be embedded, or lacks the requested weight.</exception>
     /// <exception cref="OperationCanceledException">The load was cancelled.</exception>
@@ -122,10 +150,11 @@ public sealed class PdfFont
     /// <summary>
     /// Loads a font from a stream, reading from its current position to the end. The stream is left open.
     /// </summary>
-    /// <param name="stream">The stream holding the font file (.ttf or .otf).</param>
+    /// <param name="stream">The stream holding the font file (.ttf, .otf, .ttc, or .otc).</param>
     /// <param name="options">Load options, or null for the defaults.</param>
     /// <returns>The font.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="stream"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The data is a font collection with no face <see cref="PdfFontLoadOptions.FaceIndex"/>.</exception>
     /// <exception cref="PdfFontException">The data is not a supported font, is damaged, is over the size limit, may not
     /// be embedded, or lacks the requested weight.</exception>
     [AddedVersion("1.1.0")]
@@ -141,11 +170,12 @@ public sealed class PdfFont
     /// Asynchronously loads a font from a stream, reading from its current position to the end. The stream is left
     /// open.
     /// </summary>
-    /// <param name="stream">The stream holding the font file (.ttf or .otf).</param>
+    /// <param name="stream">The stream holding the font file (.ttf, .otf, .ttc, or .otc).</param>
     /// <param name="options">Load options, or null for the defaults.</param>
     /// <param name="cancellationToken">A token that cancels the load.</param>
     /// <returns>The font.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="stream"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The data is a font collection with no face <see cref="PdfFontLoadOptions.FaceIndex"/>.</exception>
     /// <exception cref="PdfFontException">The data is not a supported font, is damaged, is over the size limit, may not
     /// be embedded, or lacks the requested weight.</exception>
     /// <exception cref="OperationCanceledException">The load was cancelled.</exception>
@@ -197,7 +227,7 @@ public sealed class PdfFont
 
     // Options are read once, when a load starts, so changing them later affects only later loads.
     private static LoadSettings Capture(PdfFontLoadOptions? options) =>
-        new(options?.MaxFileSize ?? DefaultMaxFileSize, options?.IgnoreEmbeddingRestrictions ?? false, options?.Weight);
+        new(options?.MaxFileSize ?? DefaultMaxFileSize, options?.IgnoreEmbeddingRestrictions ?? false, options?.Weight, options?.FaceIndex ?? 0);
 
     private static void CheckSize(long length, long limit)
     {
@@ -207,7 +237,15 @@ public sealed class PdfFont
     private static PdfFont Load(byte[] data, LoadSettings settings, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var font = OpenTypeFont.Parse(data);
+        OpenTypeFont font;
+        try
+        {
+            font = OpenTypeFont.Parse(data, settings.FaceIndex);
+        }
+        catch (ArgumentOutOfRangeException error)
+        {
+            throw new ArgumentOutOfRangeException("options", settings.FaceIndex, error.Message.Substring(0, error.Message.IndexOf(" (Parameter", StringComparison.Ordinal)) + " Set PdfFontLoadOptions.FaceIndex to one of them.");
+        }
         CheckEmbedding(font, settings.IgnoreEmbeddingRestrictions);
 
         // A variable font with a weight axis draws the requested weight, limited to the axis range (WR-039); any
@@ -242,6 +280,15 @@ public sealed class PdfFont
             throw new PdfFontException(PdfFontErrorReason.EmbeddingRestricted, $"The font \"{Describe(font)}\" does not allow embedding (restricted license).");
         if ((font.FsType & BitmapOnly) != 0)
             throw new PdfFontException(PdfFontErrorReason.EmbeddingRestricted, $"The font \"{Describe(font)}\" allows only bitmap embedding.");
+    }
+
+    // The usage permission in bits 0-3, the least restrictive one when an older font sets several (PR-022).
+    private static PdfFontEmbeddingPermission Permission(ushort fsType)
+    {
+        if ((fsType & 0x0008) != 0) return PdfFontEmbeddingPermission.Editable;
+        if ((fsType & 0x0004) != 0) return PdfFontEmbeddingPermission.PreviewAndPrint;
+        if ((fsType & UsagePermissionMask) == RestrictedLicense) return PdfFontEmbeddingPermission.Restricted;
+        return PdfFontEmbeddingPermission.Installable;
     }
 
     private static string Describe(OpenTypeFont font) => font.FullName.Length > 0 ? font.FullName : font.FamilyName;
@@ -343,7 +390,7 @@ public sealed class PdfFont
 
     #region Nested Types
 
-    private sealed record LoadSettings(long MaxFileSize, bool IgnoreEmbeddingRestrictions, int? Weight);
+    private sealed record LoadSettings(long MaxFileSize, bool IgnoreEmbeddingRestrictions, int? Weight, int FaceIndex);
 
     // The weights built for one font, and the budget the weights other than the one loaded share.
     private sealed class Weights

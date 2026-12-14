@@ -25,6 +25,11 @@ internal sealed class OpenTypeFont
     // Real fonts have a few dozen tables; a directory far beyond that is damaged or hostile.
     public const int MaxTables = 256;
 
+    /// <summary>
+    /// The most faces a font collection may list (A06).
+    /// </summary>
+    public const int MaxFaces = 1024;
+
     // Composite glyphs may nest; deeper nesting than this is treated as damaged (A06).
     public const int MaxCompositeDepth = 16;
 
@@ -98,25 +103,53 @@ internal sealed class OpenTypeFont
     #region Public Methods
 
     /// <summary>
-    /// Parses font data, rejecting font collections, web fonts, and anything that is not an sfnt font.
+    /// Parses one face of font data: a single font, or face <paramref name="faceIndex"/> of a font collection
+    /// (<c>.ttc</c> or <c>.otc</c>, WR-044). Web fonts and anything that is not an sfnt font are rejected.
     /// </summary>
     /// <param name="bytes">The font file bytes.</param>
+    /// <param name="faceIndex">The face to read: 0 for a single font or a collection's first face.</param>
     /// <returns>The parsed font.</returns>
     /// <exception cref="PdfFontException">The data is not a supported font or is damaged.</exception>
-    public static OpenTypeFont Parse(byte[] bytes)
+    /// <exception cref="ArgumentOutOfRangeException">The file has no face <paramref name="faceIndex"/>.</exception>
+    public static OpenTypeFont Parse(byte[] bytes, int faceIndex = 0)
     {
         var data = new FontBytes(bytes);
         if (bytes.Length < 12) throw Unsupported("The data is too short to be a font.");
 
-        uint version = data.U32(0);
+        // A collection's header lists where each face's table directory starts; table offsets count from the file's
+        // start in both layouts, so a face reads like a single font from its directory on.
+        int directory = 0;
+        int faces = 1;
+        if (data.U32(0) == 0x74746366) // 'ttcf'
+        {
+            long faceCount = data.U32(8);
+            if (faceCount == 0 || faceCount > MaxFaces) throw FontBytes.Corrupt($"is a collection with an invalid face count ({faceCount})");
+            faces = (int)faceCount;
+            data.Require(12, 4L * faces, "the collection's face offsets");
+            if (faceIndex >= 0 && faceIndex < faces)
+            {
+                long offset = data.U32(12 + 4 * faceIndex);
+                data.Require(offset, 12, "a face's table directory");
+                directory = (int)offset;
+            }
+        }
+        if (faceIndex < 0 || faceIndex >= faces)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(faceIndex),
+                faceIndex,
+                faces == 1 ? "The font file holds one face, number 0." : $"The font collection holds {faces} faces, numbered 0 to {faces - 1}.");
+        }
+
+        uint version = data.U32(directory);
         switch (version)
         {
             case 0x00010000: // TrueType outlines
             case 0x74727565: // 'true' (TrueType outlines)
             case 0x4F54544F: // 'OTTO' (CFF outlines)
                 break;
-            case 0x74746366: // 'ttcf'
-                throw Unsupported("The data is a font collection (.ttc), which is not supported. Load a single font file (.ttf or .otf).");
+            case 0x74746366: // 'ttcf' inside a collection
+                throw FontBytes.Corrupt("is a collection whose face is another collection");
             case 0x774F4646: // 'wOFF'
             case 0x774F4632: // 'wOF2'
                 throw Unsupported("The data is a web font (WOFF or WOFF2), which is not supported. Load a .ttf or .otf file.");
@@ -124,14 +157,14 @@ internal sealed class OpenTypeFont
                 throw Unsupported("The data is not a TrueType or OpenType font (.ttf or .otf).");
         }
 
-        int count = data.U16(4);
+        int count = data.U16(directory + 4);
         if (count == 0 || count > MaxTables) throw FontBytes.Corrupt($"has an invalid table count ({count})");
-        data.Require(12, 16L * count, "the table directory");
+        data.Require(directory + 12, 16L * count, "the table directory");
 
         var tables = new Dictionary<string, (int, int)>(StringComparer.Ordinal);
         for (int i = 0; i < count; i++)
         {
-            int record = 12 + 16 * i;
+            int record = directory + 12 + 16 * i;
             string tag = data.Tag(record);
             long offset = data.U32(record + 8), length = data.U32(record + 12);
             data.Require(offset, length, $"the {tag.TrimEnd()} table");
