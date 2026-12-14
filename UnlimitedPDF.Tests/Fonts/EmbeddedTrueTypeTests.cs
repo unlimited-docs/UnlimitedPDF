@@ -207,7 +207,8 @@ public class EmbeddedTrueTypeTests
 
         var content = Assert.Single(PdfPageReader.Save(document)).Content;
 
-        Assert.Contains($"BT /E1 14 Tf 72.5 720 Td <{glyphs['H']:X4}{glyphs['i']:X4}> Tj ET", content);
+        // Glyphs go through the drawing surface's glyph run path (AC-11): one hex string per glyph in a TJ array.
+        Assert.Contains($"BT /E1 14 Tf 1 0 0 1 72.5 720 Tm\n[<{glyphs['H']:X4}> <{glyphs['i']:X4}>] TJ\nET", content);
     }
 
     #endregion

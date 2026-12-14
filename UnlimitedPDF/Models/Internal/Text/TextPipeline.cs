@@ -366,7 +366,7 @@ internal static class TextPipeline
     // that no character glyph accounts for. A group drawn unchanged (one glyph per character, each meaning its
     // character, in text order) reads back through ToUnicode alone; every other group gets an ActualText span with
     // its original text (D-005).
-    private static string[] GlyphTexts(PdfFont font, ShapedRun run, string text, List<ActualTextSpan> spans)
+    internal static string[] GlyphTexts(PdfFont font, ShapedRun run, string text, List<ActualTextSpan> spans)
     {
         var glyphs = run.Glyphs;
         // The run's distinct clusters in order.

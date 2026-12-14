@@ -244,7 +244,7 @@ public class PageRendererEmbeddedFontTests
     public void Actual_text_over_two_shows_is_placed_once()
     {
         byte[] pdf = EditContent(SavePlain(BoxFont(), "A", 0, 0, 10), content =>
-            Regex.Replace(content, @"(<[0-9A-Fa-f]+> Tj)", "/Span << /ActualText <FEFF0058> >> BDC $1 $1 EMC"));
+            Regex.Replace(content, @"(\[<[0-9A-Fa-f]+>\] TJ)", "/Span << /ActualText <FEFF0058> >> BDC $1 $1 EMC"));
 
         var page = RenderTestFiles.RenderFirst(pdf);
 
@@ -283,7 +283,7 @@ public class PageRendererEmbeddedFontTests
     public void The_outermost_actual_text_gives_the_text_of_nested_spans()
     {
         byte[] pdf = EditContent(SavePlain(BoxFont(), "A", 0, 0, 10), content =>
-            Regex.Replace(content, @"(<[0-9A-Fa-f]+> Tj)", "/Span << /ActualText <FEFF0058> >> BDC /Span << /ActualText <FEFF0059> >> BDC $1 EMC EMC"));
+            Regex.Replace(content, @"(\[<[0-9A-Fa-f]+>\] TJ)", "/Span << /ActualText <FEFF0058> >> BDC /Span << /ActualText <FEFF0059> >> BDC $1 EMC EMC"));
 
         var page = RenderTestFiles.RenderFirst(pdf);
 

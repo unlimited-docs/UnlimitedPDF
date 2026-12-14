@@ -74,6 +74,55 @@ public sealed class PdfPageDrawing
     }
 
     /// <summary>
+    /// Draws a run of glyphs a layout engine has chosen and placed, in one colour, with the first glyph's pen at
+    /// (<paramref name="x"/>, <paramref name="y"/>) on the baseline, under the transform and clips in force. The text
+    /// runs left to right and stays upright on either origin; it copies and searches as the run's text. Any loaded
+    /// font works, including a weight instance of a variable font.
+    /// </summary>
+    /// <param name="font">The font the glyph IDs belong to.</param>
+    /// <param name="fontSize">The font size, in points.</param>
+    /// <param name="run">The glyphs.</param>
+    /// <param name="x">The x-coordinate of the first glyph's pen, in points.</param>
+    /// <param name="y">The y-coordinate of the baseline, in points.</param>
+    /// <param name="color">The colour, each channel from 0 to 1.</param>
+    /// <param name="opacity">The opacity from 0 to 1.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="font"/>, <paramref name="run"/>, or
+    /// <paramref name="color"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The font size is not a finite number greater than zero, a
+    /// coordinate is not finite, a colour channel or the opacity is outside 0 to 1, or a glyph ID is not in the
+    /// font.</exception>
+    /// <exception cref="InvalidOperationException">The surface draws a pattern's cell.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Draws a run of chosen and placed glyphs in one colour.")]
+    public void DrawGlyphs(PdfFont font, double fontSize, PdfGlyphRun run, double x, double y, PdfColor color, double opacity = 1)
+    {
+        if (font is null) throw new ArgumentNullException(nameof(font));
+        EnsureSize(fontSize, nameof(fontSize));
+        if (run is null) throw new ArgumentNullException(nameof(run));
+        EnsureFinite(x, nameof(x));
+        EnsureFinite(y, nameof(y));
+        EnsureColor(color, nameof(color));
+        EnsureOpacity(opacity, nameof(opacity));
+        int glyphCount = font.Font.GlyphCount;
+        foreach (int glyph in run.GlyphIds)
+        {
+            if (glyph >= glyphCount)
+                throw new ArgumentOutOfRangeException(nameof(run), glyph, $"Glyph {glyph} is not in the font, which has {glyphCount} glyphs.");
+        }
+        if (IsCell) throw new InvalidOperationException("Glyph runs cannot be drawn in a pattern's cell.");
+        if (run.GlyphIds.Count == 0) return;
+
+        var state = GraphicsStateResource.For(opacity, 1);
+        bool flip = Origin == PdfDrawingOrigin.TopLeft;
+        Record((sb, context) =>
+        {
+            GraphicsStateResource.Append(sb, context, state);
+            DrawingSyntax.AppendColor(sb, color, stroke: false);
+            GlyphRunSyntax.Append(sb, context.Sink!, font, fontSize, run, x, y, flip);
+        });
+    }
+
+    /// <summary>
     /// Draws <paramref name="image"/> in the box at (<paramref name="x"/>, <paramref name="y"/>) with the given size,
     /// under the transform and clips in force. The box's corner is its bottom-left on a bottom-left surface and its
     /// top-left on a top-left surface; the picture is upright either way. Use <see cref="Clip"/> to crop it.

@@ -230,8 +230,20 @@ public class PdfPage
     /// Adds glyphs of a caller font at a page position, each with the text it stands for (the drawing step of WR-039;
     /// the text pipeline chooses the glyphs).
     /// </summary>
-    internal void AddGlyphs(PdfFont font, IReadOnlyList<(int Glyph, string Text)> glyphs, double x, double y, double fontSize = 12) =>
-        _contentElements.Add(new PdfGlyphRunElement(font, glyphs, x, y, fontSize));
+    internal void AddGlyphs(PdfFont font, IReadOnlyList<(int Glyph, string Text)> glyphs, double x, double y, double fontSize = 12)
+    {
+        // Each glyph is its own cluster, advancing by its width in the font (the public glyph run path, AC-11).
+        var clusters = new int[glyphs.Count];
+        var text = new StringBuilder();
+        for (int i = 0; i < glyphs.Count; i++)
+        {
+            clusters[i] = text.Length;
+            text.Append(glyphs[i].Text);
+        }
+        double scale = fontSize / font.Font.UnitsPerEm;
+        var run = new PdfGlyphRun(glyphs.Select(g => g.Glyph), glyphs.Select(g => font.Instance.Advance(g.Glyph) * scale), text.ToString(), clusters);
+        Drawing.DrawGlyphs(font, fontSize, run, x, y, PdfColor.Black);
+    }
 
     private void AddTextElement(string text, PdfFont? font, double x, double y, double fontSize, PdfTextOptions options)
     {
@@ -318,11 +330,6 @@ public class PdfPage
             else if (element is DrawingCommand command)
             {
                 command.ToContent(sb, new DrawingContext(sink, NameFor, sink.Drawing));
-            }
-            else if (element is PdfGlyphRunElement run)
-            {
-                run.ToContent(sb, sink);
-                sb.AppendLine();
             }
             else
             {
