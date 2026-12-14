@@ -12,14 +12,14 @@ internal readonly record struct PageDimensions(double Width, double Height)
     #region Fields and Constants
 
     /// <summary>
-    /// The smallest side a page may have, in points.
-    /// </summary>
-    public const double MinimumSide = 3;
-
-    /// <summary>
     /// The largest side a page may have, in points.
     /// </summary>
     public const double MaximumSide = 14400;
+
+    /// <summary>
+    /// The smallest side a page may have, in points.
+    /// </summary>
+    public const double MinimumSide = 3;
 
     #endregion
 
