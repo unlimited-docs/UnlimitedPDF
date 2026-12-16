@@ -13,6 +13,8 @@ internal static class GoldenDocuments
 
     public const string DocumentProperties = "document-properties";
     public const string DrawingCustomPage = "drawing-custom-page";
+    public const string DrawingGlyphRun = "drawing-glyph-run";
+    public const string DrawingRawPicture = "drawing-raw-picture";
     public const string DrawingTopLeft = "drawing-top-left";
     public const string FlowKeep = "flow-keep";
     public const string HeaderFooter = "header-footer";
@@ -51,6 +53,8 @@ internal static class GoldenDocuments
             Merge => BuildMerge(),
             DrawingCustomPage => BuildDrawingCustomPage(),
             DrawingTopLeft => BuildDrawingTopLeft(),
+            DrawingGlyphRun => BuildDrawingGlyphRun(),
+            DrawingRawPicture => BuildDrawingRawPicture(),
             DocumentProperties => BuildDocumentProperties(),
             _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Unknown golden document.")
         };
@@ -67,7 +71,7 @@ internal static class GoldenDocuments
 
     // A custom-size page with the drawing features of the 1.3.0 story: paths, transforms, clips, opacity, gradients
     // with stop opacity, a tiling pattern, a tiled picture, and a picture (AC-01 to AC-10). Glyph runs need an embedded
-    // font, whose program is compressed by the runtime's zlib, so their content is pinned by DrawingGlyphRunTests.
+    // font, whose program is compressed by the runtime's zlib, so they have their own golden (DrawingGlyphRun).
     private static PdfDocument BuildDrawingCustomPage()
     {
         var document = new PdfDocument();
@@ -101,8 +105,9 @@ internal static class GoldenDocuments
         drawing.Fill(new PdfPath().AddRectangle(160, 120, 100, 60), hatch);
 
         // JPEG pictures pass through unchanged; raw pixels are compressed by the runtime's zlib, whose bytes differ
-        // between .NET versions, so they are pinned by structure tests rather than golden bytes. The picture is a real
-        // encoded JPEG (red, green, blue, and yellow corners), so the manual viewer check sees it drawn (T-15, WR-025).
+        // between .NET versions, so they have their own golden (DrawingRawPicture), compared as objects. The picture is
+        // a real encoded JPEG (red, green, blue, and yellow corners), so the manual viewer check sees it drawn (T-15,
+        // WR-025).
         var picture = PdfImage.FromFile(Fixtures.Jpeg("rgb-baseline.jpg"));
         drawing.Fill(new PdfPath().AddRectangle(20, 200, 120, 60), new PdfImagePattern(picture, 20, 20));
         drawing.DrawImage(picture, 160, 200, 40, 40, opacity: 0.8);
@@ -123,6 +128,67 @@ internal static class GoldenDocuments
         drawing.Translate(20, 100);
         drawing.Scale(2, 1);
         drawing.Fill(new PdfPath().AddRectangle(0, 0, 30, 30), PdfColor.FromRgb(0, 160, 0), opacity: 0.5);
+        return document;
+    }
+
+    // Glyph runs in an embedded font made in code (D-028, PR-011): a ligature (one glyph for two characters), a mark
+    // with no text of its own, offsets right and up, a colour and an opacity, on both origins. The font program is
+    // compressed by the runtime's zlib, so this golden is compared as objects text (GoldenFiles.ObjectsText).
+    private static PdfDocument BuildDrawingGlyphRun()
+    {
+        var builder = new TestFontBuilder();
+        builder.MapCharacters("Hi");
+        int ligature = builder.AddGlyph(550, TestFontBuilder.Box(50, 0, 500, 700));
+        int mark = builder.AddGlyph(0, TestFontBuilder.Box(-200, 720, -50, 800));
+        builder.Map('f', ligature);
+        var font = PdfFont.FromBytes(builder.Build());
+        int h = font.Font.CharacterMap.GlyphFor('H'), i = font.Font.CharacterMap.GlyphFor('i');
+
+        var run = new PdfGlyphRun(new[] { h, i, ligature, mark }, new[] { 7.5, 6.0, 6.5, 0 }, "Hifi\u0301", new[] { 0, 1, 2, 2 },
+            offsetsX: new[] { 0, 0.5, 0, -1 }, offsetsY: new[] { 0, 0, 0, 2.0 });
+
+        var document = new PdfDocument();
+        var bottomLeft = document.AddPage(200, 100).Drawing;
+        bottomLeft.DrawGlyphs(font, 12, run, 20, 40, PdfColor.Black);
+        bottomLeft.DrawGlyphs(font, 18, run, 20, 70, PdfColor.FromRgb(30, 120, 200), opacity: 0.5);
+
+        var topLeft = document.AddPage(200, 100).GetDrawing(PdfDrawingOrigin.TopLeft);
+        topLeft.Rotate(10, 20, 40);
+        topLeft.DrawGlyphs(font, 12, run, 20, 40, PdfColor.FromRgb(200, 30, 30));
+        return document;
+    }
+
+    // Pictures from raw pixels (D-028): one with partial transparency, which is written with a soft mask, and one
+    // opaque, drawn and tiled on both origins. The pixels are compressed by the runtime's zlib, so this golden is
+    // compared as objects text (GoldenFiles.ObjectsText).
+    private static PdfDocument BuildDrawingRawPicture()
+    {
+        const int width = 4, height = 3;
+        var translucent = new byte[width * height * 4];
+        var opaque = new byte[width * height * 4];
+        for (int p = 0; p < width * height; p++)
+        {
+            translucent[p * 4] = (byte)(p * 20);
+            translucent[p * 4 + 1] = (byte)(255 - p * 20);
+            translucent[p * 4 + 2] = 128;
+            translucent[p * 4 + 3] = (byte)(255 - p * 15);
+            opaque[p * 4] = (byte)(p % width * 60);
+            opaque[p * 4 + 1] = (byte)(p / width * 100);
+            opaque[p * 4 + 2] = 40;
+            opaque[p * 4 + 3] = 255;
+        }
+        var withAlpha = PdfImage.FromPixels(translucent, width, height);
+        var withoutAlpha = PdfImage.FromPixels(opaque, width, height);
+
+        var document = new PdfDocument();
+        var bottomLeft = document.AddPage(200, 150).Drawing;
+        bottomLeft.DrawImage(withAlpha, 10, 10, 80, 60);
+        bottomLeft.DrawImage(withoutAlpha, 110, 10, 80, 60, opacity: 0.7);
+        bottomLeft.Fill(new PdfPath().AddRectangle(10, 80, 180, 60), new PdfImagePattern(withAlpha, 16, 12));
+
+        var topLeft = document.AddPage(200, 150).GetDrawing(PdfDrawingOrigin.TopLeft);
+        topLeft.DrawImage(withAlpha, 10, 10, 80, 60);
+        topLeft.Fill(new PdfPath().AddRectangle(10, 80, 180, 60), new PdfImagePattern(withoutAlpha, 16, 12, 4, 2));
         return document;
     }
 
