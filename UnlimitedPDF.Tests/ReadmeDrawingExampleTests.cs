@@ -122,6 +122,13 @@ public sealed class ReadmeDrawingExampleTests : IDisposable
         Assert.Contains("(drawing.md)", RepositoryDocs.Read(Path.Combine("docs", "guides", "README.md")), StringComparison.Ordinal);
         Assert.Contains("See [Drawing](docs/guides/drawing.md)", RepositoryDocs.SectionBody(RepositoryDocs.Read("CHANGELOG.md"), "## 1.3.0"), StringComparison.Ordinal);
         Assert.Contains("- [Drawing](#drawing)", nuget, StringComparison.Ordinal);
+
+        // D-029: the readmes reach readers before 1.3.0 is on NuGet, so they say which version brings drawing; D-026:
+        // the guide says a pattern cell can't draw glyph runs.
+        Assert.StartsWith("Available from UnlimitedPDF 1.3.0.\n", guide.TrimStart('\n'), StringComparison.Ordinal);
+        Assert.Contains("| Drawing (from 1.3.0) |", RepositoryDocs.Read("README.md"), StringComparison.Ordinal);
+        Assert.Contains("| [Drawing](drawing.md) (from 1.3.0) |", RepositoryDocs.Read(Path.Combine("docs", "guides", "README.md")), StringComparison.Ordinal);
+        Assert.Contains("glyph runs can't be drawn in a cell", guide, StringComparison.Ordinal);
         Assert.True(nuget.IndexOf("## Fonts and languages", StringComparison.Ordinal) < nuget.IndexOf("## Drawing", StringComparison.Ordinal));
     }
 

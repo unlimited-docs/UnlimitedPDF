@@ -10,7 +10,7 @@ Each guide shows the code for one capability, the PDF it writes, and the rules a
 | [Add images](images.md) | JPEG and PNG, fit modes, units, images in table cells | [Images](https://unlimitedpdf.dev/playground/create/images) |
 | [Tables across pages](tables-across-pages.md) | Long tables that continue on new pages with repeated header rows | [Tables](https://unlimitedpdf.dev/playground/create/tables) |
 | [Headers, footers & flow](headers-footers-and-flow.md) | Headers, footers, page numbers, and content that flows from page to page | [Headers and footers](https://unlimitedpdf.dev/playground/create/headers-and-footers) |
-| [Drawing](drawing.md) | Paths, gradients, patterns, clips, pictures, and glyph runs on pages of any size, and document properties | [Drawing](https://unlimitedpdf.dev/playground/create/drawing) |
+| [Drawing](drawing.md) (from 1.3.0) | Paths, gradients, patterns, clips, pictures, and glyph runs on pages of any size, and document properties | [Drawing](https://unlimitedpdf.dev/playground/create/drawing) |
 | [Merge PDFs](merge-pdfs.md) | Join files, add page ranges after a cover page, keep bookmarks | [Join files](https://unlimitedpdf.dev/playground/merge/join-files) |
 | [Split PDFs](split-pdfs.md) | Every N pages or by page range, to a folder or to streams | [Every N pages](https://unlimitedpdf.dev/playground/split/every-n-pages) |
 | [Extract and remove pages](extract-and-remove-pages.md) | The pages you choose, in your order, or a PDF without them | [Extract pages](https://unlimitedpdf.dev/playground/split/extract-pages) |

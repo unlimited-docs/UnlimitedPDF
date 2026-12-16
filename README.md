@@ -64,7 +64,7 @@ pdfDocument.Save("unlimited-pdf-sample.pdf");
 | Images | JPEG and PNG, fit modes, images in table cells, each image stored once | [Add images](docs/guides/images.md) | [Demo](https://unlimitedpdf.dev/playground/create/images) |
 | Tables across pages | Long tables continue on new pages, with header rows repeated | [Tables across pages](docs/guides/tables-across-pages.md) | [Demo](https://unlimitedpdf.dev/playground/create/tables) |
 | Headers, footers & flow | Page numbers, first, last, odd, and even page settings, content that flows across pages | [Headers, footers & flow](docs/guides/headers-footers-and-flow.md) | [Demo](https://unlimitedpdf.dev/playground/create/headers-and-footers) |
-| Drawing | Paths, gradients, patterns, clips, pictures, and glyph runs on pages of any size, and document properties | [Drawing](docs/guides/drawing.md) | [Demo](https://unlimitedpdf.dev/playground/create/drawing) |
+| Drawing (from 1.3.0) | Paths, gradients, patterns, clips, pictures, and glyph runs on pages of any size, and document properties | [Drawing](docs/guides/drawing.md) | [Demo](https://unlimitedpdf.dev/playground/create/drawing) |
 | Merge PDFs | Join whole files or page ranges, keeping bookmarks, links, and comments | [Merge PDFs](docs/guides/merge-pdfs.md) | [Demo](https://unlimitedpdf.dev/playground/merge/join-files) |
 | Split PDFs | Every N pages or by page range, to a folder or to streams | [Split PDFs](docs/guides/split-pdfs.md) | [Demo](https://unlimitedpdf.dev/playground/split/every-n-pages) |
 | Extract and remove pages | The pages you choose, in your order, or a PDF without them | [Extract and remove pages](docs/guides/extract-and-remove-pages.md) | [Demo](https://unlimitedpdf.dev/playground/split/extract-pages) |

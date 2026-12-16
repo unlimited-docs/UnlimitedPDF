@@ -536,6 +536,8 @@ document.Save("invoice-ar.pdf");
 
 ## Drawing
 
+Available from UnlimitedPDF 1.3.0.
+
 Draw vector graphics on a page of any size: paths filled and stroked in any colour and opacity, gradients, patterns, pictures cropped by a clip, transforms, and runs of glyphs that a layout engine has already placed. Every page has a drawing surface. `page.Drawing` measures from the bottom-left corner with y going up, as the `Add*` methods do; `page.GetDrawing(PdfDrawingOrigin.TopLeft)` measures from the top-left corner with y going down.
 
 ```cs
