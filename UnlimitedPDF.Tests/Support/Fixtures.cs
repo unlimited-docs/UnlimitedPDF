@@ -17,6 +17,11 @@ internal static class Fixtures
     public static string DemoAssets() => Path.GetFullPath(Path.Combine(ProjectDirectory(), "..", "UnlimitedPDF.Demo.ConsoleApp", "Assets"));
 
     /// <summary>
+    /// Returns the demo site's source wwwroot folder, whose images and fonts the demos use.
+    /// </summary>
+    public static string DemoWebRoot() => Path.GetFullPath(Path.Combine(ProjectDirectory(), "..", "UnlimitedPDF.Demos.BlazorWasm", "wwwroot"));
+
+    /// <summary>
     /// Returns the path of a JPEG fixture, for example "rgb-baseline.jpg".
     /// </summary>
     public static string Jpeg(string name) => Path.Combine(ProjectDirectory(), "Fixtures", "Jpeg", name);

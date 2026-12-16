@@ -1,8 +1,5 @@
-using System.Runtime.CompilerServices;
-using System.Text;
 using UnlimitedPDF.Demos.BlazorWasm.Samples;
 using UnlimitedPDF.Demos.BlazorWasm.Samples.Inputs;
-using UnlimitedPDF.Tests.Support;
 
 namespace UnlimitedPDF.Tests;
 
@@ -13,12 +10,6 @@ namespace UnlimitedPDF.Tests;
 /// </summary>
 public class GoldenOutputTests
 {
-    #region Fields and Constants
-
-    private const string DrawingSampleGolden = "drawing-sample";
-
-    #endregion
-
     #region Methods
 
     #region Public Methods
@@ -57,21 +48,15 @@ public class GoldenOutputTests
     {
         // AC-16 as D-023 reads it: the browser writes LF and Windows CRLF, and the files are otherwise the same. One
         // golden serves both, so a save on either platform that differs in anything but line ends fails here.
-        string demo = DemoDirectory();
-        var picture = PdfImage.FromFile(Path.Combine(demo, "wwwroot", "images", "dock.jpg"));
-        var font = PdfFont.FromFile(Path.Combine(demo, "wwwroot", "fonts", "NotoSans-Regular.ttf"));
+        var picture = PdfImage.FromFile(Path.Combine(Fixtures.DemoWebRoot(), "images", "dock.jpg"));
+        var font = PdfFont.FromFile(Path.Combine(Fixtures.DemoWebRoot(), "fonts", "NotoSans-Regular.ttf"));
         byte[] bytes;
         using (new CultureScope(""))
-        {
-            var document = DrawingSample.Build(new DrawingInput(), picture, font);
-            using var stream = new MemoryStream();
-            document.Save(stream);
-            bytes = stream.ToArray();
-        }
+            bytes = PdfPageReader.SaveBytes(DrawingSample.Build(new DrawingInput(), picture, font));
 
         var text = Encoding.Latin1.GetString(bytes);
         Assert.Equal(Environment.NewLine == "\r\n", text.Contains("\r\n", StringComparison.Ordinal));
-        AssertMatchesObjectsGolden(DrawingSampleGolden, GoldenFiles.ObjectsText(bytes));
+        AssertMatchesObjectsGolden(GoldenDocuments.DrawingSample, GoldenFiles.ObjectsText(bytes));
     }
 
     #endregion
@@ -85,9 +70,6 @@ public class GoldenOutputTests
         Assert.True(expected is not null, $"Golden file '{GoldenFiles.ObjectsPathFor(name)}' is missing. Capture it only from a build without the change under test, with {GoldenFiles.CaptureVariable}=1.");
         Assert.Equal(expected, actual);
     }
-
-    private static string DemoDirectory([CallerFilePath] string source = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "..", "UnlimitedPDF.Demos.BlazorWasm"));
 
     #endregion
 

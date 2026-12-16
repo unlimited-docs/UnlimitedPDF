@@ -14,7 +14,7 @@ public class DrawingFailureTests
     #region Public Methods
 
     [Fact]
-    public void A_transform_that_overflows_names_the_caller_parameter_and_keeps_the_current_one()
+    public void A_transform_that_goes_past_what_a_reader_handles_names_the_caller_parameter_and_keeps_the_current_one()
     {
         // Each value is one a PDF reader handles; combined with the transform in force they are not (D-020).
         var drawing = new PdfDocument().AddPage().Drawing;
@@ -116,9 +116,78 @@ public class DrawingFailureTests
         Assert.Equal("height", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.DrawImage(picture, 0, 0, 10, 1e-7)).ParamName);
 
         Assert.Equal("stops", Assert.Throws<ArgumentException>(() => new PdfLinearGradient(0, 0, 10, 0, Stops(0, 0.5, 0.5000001, 1))).ParamName);
+        Assert.Equal("stops", Assert.Throws<ArgumentException>(() => new PdfLinearGradient(0, 0, 10, 0, Stops(0.0000001, 0.5))).ParamName);
+        Assert.Equal("stops", Assert.Throws<ArgumentException>(() => new PdfLinearGradient(0, 0, 10, 0, Stops(0.5, 0.9999999))).ParamName);
         // Equal offsets make a hard edge, which stays allowed.
         drawing.Fill(new PdfPath().AddRectangle(0, 0, 10, 10), new PdfLinearGradient(0, 0, 10, 0, Stops(0, 0.5, 0.5, 1)));
 
+        Assert.Empty(PdfStructureChecker.Check(PdfPageReader.SaveBytes(document)));
+    }
+
+    [Fact]
+    public void Values_that_are_only_written_degenerate_are_refused_like_the_exact_ones()
+    {
+        // Review Pass 4 (L2-05 to L2-08, L2-11, L4-05, L4-07): each value passes a check on its exact value but would be
+        // written as the value the check refuses: a singular matrix, an all-zero dash, one gradient point, no radius,
+        // a gradient end, a line width of 0 (the thinnest line).
+        var document = new PdfDocument();
+        var drawing = document.AddPage().Drawing;
+        var before = drawing.CurrentTransform;
+
+        // Their exact areas are 0, but in doubles about 1e-17 and 6e-17.
+        Assert.Equal("matrix", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.Transform(new PdfMatrix(0.1, 0.3, 0.3, 0.9, 0, 0))).ParamName);
+        Assert.Equal("matrix", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.Transform(new PdfMatrix(3, 0.3, 1, 0.1, 0, 0))).ParamName);
+        Assert.Equal(before, drawing.CurrentTransform);
+
+        Assert.Equal("value", Assert.Throws<ArgumentException>(() => new PdfStrokeStyle { Dash = new[] { 1e-7, 1e-7 } }).ParamName);
+        Assert.Equal("endX", Assert.Throws<ArgumentException>(() => new PdfLinearGradient(0, 0, 1e-7, 0, Stops(0, 1))).ParamName);
+        Assert.Equal("endRadius", Assert.Throws<ArgumentException>(() => new PdfRadialGradient(5, 5, 1e-7, 5, 5, 2e-7, Stops(0, 1))).ParamName);
+        Assert.Equal("value", Assert.Throws<ArgumentOutOfRangeException>(() => new PdfStrokeStyle { Width = 1e-7 }).ParamName);
+        Assert.Equal("width", Assert.Throws<ArgumentOutOfRangeException>(() => new PdfPath().AddRectangle(0, 0, 3e9, 1)).ParamName);
+        Assert.Equal("height", Assert.Throws<ArgumentOutOfRangeException>(() => new PdfPath().AddEllipse(0, 0, 1, 3e9)).ParamName);
+
+        // The exact values next to them still draw: a millionth, a width of 0, and stops at 0 and 1.
+        drawing.Stroke(new PdfPath().MoveTo(0, 0).LineTo(10, 10), PdfColor.Black, new PdfStrokeStyle { Width = 0, Dash = new[] { 0.000001, 0 } });
+        drawing.Fill(new PdfPath().AddRectangle(0, 0, 10, 10), new PdfLinearGradient(0, 0, 0.000001, 0, Stops(0, 1)));
+        drawing.Fill(new PdfPath().AddRectangle(0, 0, 10, 10), new PdfRadialGradient(5, 5, 0, 5, 5, 0.000001, Stops(0, 1)));
+        drawing.Transform(new PdfMatrix(0.1, 0.3, 0.3, 0.900001, 0, 0));
+
+        Assert.Empty(PdfStructureChecker.Check(PdfPageReader.SaveBytes(document)));
+    }
+
+    [Fact]
+    public void Under_a_rotation_a_refusal_names_the_value_that_goes_too_far()
+    {
+        // Review Pass 4 (L2-09, L3-09): the parameter named is the cause, not the axis of the result it lands in.
+        var drawing = new PdfDocument().AddPage().Drawing;
+        drawing.Rotate(90);
+        Assert.Equal("y", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.Translate(0, 3e9)).ParamName);
+        Assert.Equal("x", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.Translate(3e9, 0)).ParamName);
+        Assert.Equal("centerY", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.Rotate(180, 0, 2e9)).ParamName);
+        Assert.Equal("centerX", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.Rotate(180, 2e9, 0)).ParamName);
+
+        var sheared = new PdfDocument().AddPage().Drawing;
+        sheared.Transform(new PdfMatrix(2e9, 0, 2e9, 1, 0, 0));
+        Assert.Equal("degrees", Assert.Throws<ArgumentOutOfRangeException>(() => sheared.Rotate(45)).ParamName);
+    }
+
+    [Fact]
+    public void A_refused_pattern_fill_draws_no_cell_and_adds_no_depth()
+    {
+        // Review Pass 4 (L2-12): the placement is checked before the cell is drawn.
+        var picture = PdfImage.FromFile(Fixtures.Jpeg("rgb-baseline.jpg"));
+        var far = new PdfImagePattern(picture, 1, 1, 2e9, 0);
+        var outer = new PdfTilingPattern(10, 10, cell =>
+        {
+            cell.Scale(2, 2);
+            Assert.Equal("pattern", Assert.Throws<ArgumentOutOfRangeException>(() => cell.Fill(new PdfPath().AddRectangle(0, 0, 5, 5), far)).ParamName);
+            cell.Fill(new PdfPath().AddRectangle(0, 0, 5, 5), PdfColor.Black);
+        });
+        var document = new PdfDocument();
+        document.AddPage().Drawing.Fill(new PdfPath().AddRectangle(0, 0, 100, 100), outer);
+
+        Assert.Equal(1, outer.Depth);
+        Assert.Equal(0, far.Depth);
         Assert.Empty(PdfStructureChecker.Check(PdfPageReader.SaveBytes(document)));
     }
 

@@ -13,6 +13,7 @@ public sealed class PdfPath
 
     // Kappa: the control-point distance, as a fraction of the radius, that makes four cubic curves an ellipse.
     private const double Kappa = 0.5522847498307936;
+    private const string SizeMessage = "The value must be a finite number of points, zero or greater.";
 
     private readonly List<PathSegment> _segments = new();
     private bool _open;
@@ -52,8 +53,8 @@ public sealed class PdfPath
     {
         DrawingNumber.Ensure(x, nameof(x));
         DrawingNumber.Ensure(y, nameof(y));
-        Guard.NonNegative(width, nameof(width));
-        Guard.NonNegative(height, nameof(height));
+        DrawingNumber.EnsureNonNegative(width, nameof(width), SizeMessage);
+        DrawingNumber.EnsureNonNegative(height, nameof(height), SizeMessage);
 
         double rx = width / 2, ry = height / 2, cx = x + rx, cy = y + ry, kx = rx * Kappa, ky = ry * Kappa;
         MoveTo(cx + rx, cy);
@@ -79,8 +80,8 @@ public sealed class PdfPath
     {
         DrawingNumber.Ensure(x, nameof(x));
         DrawingNumber.Ensure(y, nameof(y));
-        Guard.NonNegative(width, nameof(width));
-        Guard.NonNegative(height, nameof(height));
+        DrawingNumber.EnsureNonNegative(width, nameof(width), SizeMessage);
+        DrawingNumber.EnsureNonNegative(height, nameof(height), SizeMessage);
 
         MoveTo(x, y);
         LineTo(x + width, y);

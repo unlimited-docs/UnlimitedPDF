@@ -1,6 +1,4 @@
-using System.Globalization;
 using System.Runtime.CompilerServices;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace UnlimitedPDF.Tests.Support;
@@ -34,23 +32,26 @@ internal static class GoldenFiles
     /// Writes <paramref name="bytes"/> as the golden file for <paramref name="name"/> when capture is requested and
     /// no golden file exists yet.
     /// </summary>
+    /// <param name="name">The golden document's name.</param>
+    /// <param name="bytes">The saved PDF.</param>
     public static void CaptureIfRequested(string name, byte[] bytes) => Capture(PathFor(name), bytes);
+
 
     /// <summary>
     /// Writes <paramref name="text"/> as the objects golden file for <paramref name="name"/> when capture is
     /// requested and no golden file exists yet.
     /// </summary>
+    /// <param name="name">The golden document's name.</param>
+    /// <param name="text">The objects text (<see cref="ObjectsText"/>).</param>
     public static void CaptureObjectsIfRequested(string name, string text) => Capture(ObjectsPathFor(name), Encoding.UTF8.GetBytes(text));
 
+
     /// <summary>
-    /// Returns the objects golden file for <paramref name="name"/>, with its line ends read as LF whatever Git wrote,
-    /// or null when it does not exist.
+    /// Returns the objects golden file path for <paramref name="name"/>: one file for every line-ending flavor.
     /// </summary>
-    public static string? ReadObjects(string name)
-    {
-        var path = ObjectsPathFor(name);
-        return File.Exists(path) ? File.ReadAllText(path, Encoding.UTF8).Replace("\r\n", "\n", StringComparison.Ordinal) : null;
-    }
+    /// <param name="name">The golden document's name.</param>
+    /// <returns>The path.</returns>
+    public static string ObjectsPathFor(string name) => Path.Combine(ProjectDirectory(), "Golden", $"{name}.objects.txt");
 
     /// <summary>
     /// Returns the objects of <paramref name="pdf"/> as text that is the same on every platform and .NET version:
@@ -60,6 +61,7 @@ internal static class GoldenFiles
     /// pictures or fonts; this form does (D-028), and compares an LF save with a CRLF save (AC-16, D-023).
     /// </summary>
     /// <param name="pdf">The complete PDF file bytes.</param>
+    /// <returns>The objects text, with LF line ends.</returns>
     public static string ObjectsText(byte[] pdf)
     {
         var file = PdfInspector.Read(pdf);
@@ -88,20 +90,32 @@ internal static class GoldenFiles
         return text.ToString();
     }
 
+
     /// <summary>
     /// Returns the golden file path for <paramref name="name"/>. The library writes the platform line ending,
     /// so each line-ending flavor has its own file.
     /// </summary>
+    /// <param name="name">The golden document's name.</param>
+    /// <returns>The path for this platform's line ending.</returns>
     public static string PathFor(string name)
     {
         var lineEnding = Environment.NewLine == "\r\n" ? "crlf" : "lf";
         return Path.Combine(ProjectDirectory(), "Golden", $"{name}.{lineEnding}.pdf");
     }
 
+
     /// <summary>
-    /// Returns the objects golden file path for <paramref name="name"/>: one file for every line-ending flavor.
+    /// Returns the objects golden file for <paramref name="name"/>, with its line ends read as LF whatever Git wrote,
+    /// or null when it does not exist.
     /// </summary>
-    public static string ObjectsPathFor(string name) => Path.Combine(ProjectDirectory(), "Golden", $"{name}.objects.txt");
+    /// <param name="name">The golden document's name.</param>
+    /// <returns>The golden text, or null.</returns>
+    public static string? ReadObjects(string name)
+    {
+        var path = ObjectsPathFor(name);
+        return File.Exists(path) ? File.ReadAllText(path, Encoding.UTF8).Replace("\r\n", "\n", StringComparison.Ordinal) : null;
+    }
+
 
     #endregion
 

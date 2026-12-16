@@ -205,7 +205,7 @@ public class HtmlEntryPointTests
     }
 
     [Fact]
-    public void The_library_resolves_no_package_with_a_known_vulnerability_on_net10()
+    public void The_library_resolves_the_fixed_validation_package_on_net10()
     {
         // SEC-07 (D-033, D-039): Microsoft.AspNetCore.Components.Web 10.0.0 brings Microsoft.Extensions.Validation
         // 10.0.0, which has a known high-severity vulnerability (GHSA-rqwp-67g9-2w53); 10.0.16 brings the fixed version.

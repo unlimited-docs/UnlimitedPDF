@@ -132,9 +132,13 @@ internal static class DrawingSyntax
 
     private static void AppendPoint(StringBuilder sb, double x, double y, PdfMatrix? transform)
     {
-        if (transform is { } m) (x, y) = m.TransformPoint(x, y);
-        if (DrawingNumber.IsTooLarge(x) || DrawingNumber.IsTooLarge(y))
-            throw new ArgumentOutOfRangeException(nameof(x), "A moved point is past what a PDF reader handles.");
+        // Path points are checked where they are added; only a point moved by a transform (a clip's) can go too far.
+        if (transform is { } m)
+        {
+            (x, y) = m.TransformPoint(x, y);
+            if (DrawingNumber.IsTooLarge(x) || DrawingNumber.IsTooLarge(y))
+                throw new ArgumentOutOfRangeException(nameof(transform), "A moved point is past what a PDF reader handles.");
+        }
         sb.Append(PdfNumber.Format(x)).Append(' ').Append(PdfNumber.Format(y));
     }
 

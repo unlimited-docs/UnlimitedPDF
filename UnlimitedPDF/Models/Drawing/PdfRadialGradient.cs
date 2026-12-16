@@ -28,7 +28,8 @@ public sealed class PdfRadialGradient : PdfGradient
     /// <exception cref="ArgumentOutOfRangeException">A coordinate or radius is past 2,147,483,647, a coordinate is not finite, or a radius is negative or not
     /// finite.</exception>
     /// <exception cref="ArgumentException">There are fewer than 2 or more than 10 stops, a stop is null, the
-    /// offsets descend, two offsets differ by less than a millionth, or both radii are 0.</exception>
+    /// offsets descend, two offsets differ by less than a millionth, an offset is within a millionth of 0 or 1 without
+    /// being it, or both radii are under a millionth, so they would be written as 0.</exception>
     [AddedVersion("1.3.0")]
     [Description("Creates a radial gradient from a start circle to an end circle.")]
     public PdfRadialGradient(double startX, double startY, double startRadius, double endX, double endY, double endRadius, IEnumerable<PdfGradientStop> stops)
@@ -38,11 +39,11 @@ public sealed class PdfRadialGradient : PdfGradient
         DrawingNumber.Ensure(startY, nameof(startY));
         DrawingNumber.Ensure(endX, nameof(endX));
         DrawingNumber.Ensure(endY, nameof(endY));
-        Guard.NonNegative(startRadius, nameof(startRadius), RadiusMessage);
-        Guard.NonNegative(endRadius, nameof(endRadius), RadiusMessage);
-        DrawingNumber.Ensure(startRadius, nameof(startRadius));
-        DrawingNumber.Ensure(endRadius, nameof(endRadius));
-        if (startRadius == 0 && endRadius == 0) throw new ArgumentException("At least one radius must be greater than zero.", nameof(endRadius));
+        DrawingNumber.EnsureNonNegative(startRadius, nameof(startRadius), RadiusMessage);
+        DrawingNumber.EnsureNonNegative(endRadius, nameof(endRadius), RadiusMessage);
+        // A radius under a millionth is written as 0 (D-020).
+        if (DrawingNumber.Written(startRadius) == 0 && DrawingNumber.Written(endRadius) == 0)
+            throw new ArgumentException("At least one radius must be greater than zero, written as at least a millionth.", nameof(endRadius));
 
         StartX = startX;
         StartY = startY;

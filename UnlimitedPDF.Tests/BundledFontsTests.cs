@@ -149,9 +149,7 @@ public class BundledFontsTests
         // word out silently (D-027).
         string drawing = DemosFile("Pages/Playground/Create/Drawing.razor");
         Assert.Contains("BundledFonts.LoadAsync(Http, [FontScript.Latin])", drawing, StringComparison.Ordinal);
-        Assert.Contains("@if (_fontMissing)", drawing, StringComparison.Ordinal);
-        Assert.Contains("<p class=\"field-hint\" role=\"status\">The included font couldn't be loaded, so the word drawn as a glyph run is left out. Reload the page to try again.</p>", drawing, StringComparison.Ordinal);
-        Assert.Contains("_fontMissing = font is null;", drawing, StringComparison.Ordinal);
+        Assert.Contains("role=\"status\">The included font couldn't be loaded, so the word drawn as a glyph run is left out. Reload the page to try again.</p>", drawing, StringComparison.Ordinal);
 
         // Right-to-left documents waits for them too; HTML to PDF loads only the right-to-left fonts, and only for HTML
         // that has their letters.

@@ -72,10 +72,10 @@ public sealed class PdfStrokeStyle
 
     /// <summary>
     /// Gets or sets the dash pattern: lengths in points of dashes and gaps in turn (for example 6 on, 3 off), or null
-    /// for a solid line. A zero length draws a dot with round or square caps. At least one length must be greater than
-    /// zero.
+    /// for a solid line. A zero length draws a dot with round or square caps. At least one length must be a millionth
+    /// or more, since shorter lengths are written as 0.
     /// </summary>
-    /// <exception cref="ArgumentException">The pattern is empty, or every length is zero.</exception>
+    /// <exception cref="ArgumentException">The pattern is empty, or every length is under a millionth.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A length is negative, not finite, or past 2,147,483,647.</exception>
     [AddedVersion("1.3.0")]
     [Description("Gets or sets the dash pattern as dash and gap lengths in points, or null for a solid line.")]
@@ -93,11 +93,10 @@ public sealed class PdfStrokeStyle
             var copy = value.ToArray();
             if (copy.Length == 0) throw new ArgumentException("A dash pattern needs at least one length; use null for a solid line.", nameof(value));
             foreach (double length in copy)
-            {
-                Guard.NonNegative(length, nameof(value), "Each dash length must be a finite number of points, zero or greater.");
-                DrawingNumber.Ensure(length, nameof(value));
-            }
-            if (copy.All(length => length == 0)) throw new ArgumentException("A dash pattern needs at least one length greater than zero.", nameof(value));
+                DrawingNumber.EnsureNonNegative(length, nameof(value), "Each dash length must be a finite number of points, zero or greater.");
+            // Lengths under a millionth are written as 0, and a dash pattern written as all zeros is not valid (D-020).
+            if (copy.All(length => DrawingNumber.Written(length) == 0))
+                throw new ArgumentException("A dash pattern needs at least one length greater than zero, written as at least a millionth.", nameof(value));
             _dash = Array.AsReadOnly(copy);
         }
     }
@@ -113,8 +112,7 @@ public sealed class PdfStrokeStyle
         get => _dashPhase;
         set
         {
-            Guard.NonNegative(value, nameof(value), "The dash phase must be a finite number of points, zero or greater.");
-            DrawingNumber.Ensure(value, nameof(value));
+            DrawingNumber.EnsureNonNegative(value, nameof(value), "The dash phase must be a finite number of points, zero or greater.");
             _dashPhase = value;
         }
     }
@@ -147,9 +145,8 @@ public sealed class PdfStrokeStyle
         get => _miterLimit;
         set
         {
-            if (double.IsNaN(value) || double.IsInfinity(value) || value < 1)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "The miter limit must be a finite number, 1 or greater.");
-            DrawingNumber.Ensure(value, nameof(value));
+            DrawingNumber.Ensure(value, nameof(value), "The miter limit must be a finite number, 1 or greater.");
+            if (value < 1) throw new ArgumentOutOfRangeException(nameof(value), value, "The miter limit must be a finite number, 1 or greater.");
             _miterLimit = value;
         }
     }
@@ -157,7 +154,8 @@ public sealed class PdfStrokeStyle
     /// <summary>
     /// Gets or sets the line width, in points (default 1); 0 draws the thinnest line the device can show.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">The value is negative, not finite, or past 2,147,483,647.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative, not finite, or past 2,147,483,647, or it is
+    /// greater than 0 but under a millionth, so it would be written as 0, the thinnest line.</exception>
     [AddedVersion("1.3.0")]
     [Description("Gets or sets the line width, in points.")]
     public double Width
@@ -165,8 +163,9 @@ public sealed class PdfStrokeStyle
         get => _width;
         set
         {
-            Guard.NonNegative(value, nameof(value), "The line width must be a finite number of points, zero or greater.");
-            DrawingNumber.Ensure(value, nameof(value));
+            DrawingNumber.EnsureNonNegative(value, nameof(value), "The line width must be a finite number of points, zero or greater.");
+            if (DrawingNumber.IsWrittenAsZero(value))
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The line width is under a millionth, so it would be written as 0, which draws the thinnest line instead.");
             _width = value;
         }
     }

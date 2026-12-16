@@ -32,6 +32,9 @@ public abstract class PdfGradient
             // Equal offsets make a hard edge; offsets that differ by less than a millionth would be written as one.
             if (i > 0 && list[i].Offset != list[i - 1].Offset && DrawingNumber.Written(list[i].Offset) == DrawingNumber.Written(list[i - 1].Offset))
                 throw new ArgumentException("Two stops' offsets differ by less than a millionth, so they would be written as the same offset.", nameof(stops));
+            // The gradient runs from 0 to 1, so an offset within a millionth of an end would be written as that end.
+            if (list[i].Offset is not 0 and not 1 && DrawingNumber.Written(list[i].Offset) is 0 or 1)
+                throw new ArgumentException("A stop's offset is within a millionth of 0 or 1, so it would be written as that end; use 0 or 1.", nameof(stops));
         }
         Stops = Array.AsReadOnly(list);
     }

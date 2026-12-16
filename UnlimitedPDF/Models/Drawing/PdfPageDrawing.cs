@@ -79,7 +79,7 @@ public sealed class PdfPageDrawing
         }
         catch (ArgumentOutOfRangeException)
         {
-            throw new ArgumentOutOfRangeException(nameof(path), "Under the transform in force, a point of the path is not finite.");
+            throw new ArgumentOutOfRangeException(nameof(path), "Under the transform in force, a point of the path is not finite or is past 2,147,483,647.");
         }
         _clips.Add(new DrawingClip(sb.ToString(), rule));
     }
@@ -171,7 +171,7 @@ public sealed class PdfPageDrawing
         // On a top-left surface y goes down, so the box is flipped back to keep the picture upright.
         var place = Combine(box, Origin == PdfDrawingOrigin.TopLeft
             ? new PdfMatrix(1, 0, 0, -1, x, far)
-            : PdfMatrix.CreateTranslation(x, y), nameof(y));
+            : PdfMatrix.CreateTranslation(x, y), nameof(x), nameof(y));
         var state = GraphicsStateResource.For(opacity, 1);
 
         Record((sb, sink) =>
@@ -236,8 +236,7 @@ public sealed class PdfPageDrawing
         if (pattern is null) throw new ArgumentNullException(nameof(pattern));
         EnsureRule(rule);
 
-        var cell = pattern.Cell();
-        DeepestPattern = Math.Max(DeepestPattern, pattern.Depth);
+        // The placement is checked before the cell is drawn, so a refused fill draws no cell and adds no depth.
         PdfMatrix placement;
         try
         {
@@ -245,9 +244,12 @@ public sealed class PdfPageDrawing
         }
         catch (ArgumentOutOfRangeException)
         {
-            throw new ArgumentOutOfRangeException(nameof(pattern), "The pattern's offset and size give a placement that is not finite.");
+            throw new ArgumentOutOfRangeException(nameof(pattern), "The pattern's offset and size give a placement that is not finite or is past 2,147,483,647.");
         }
-        var resource = new PatternResource(cell, pattern.Width, pattern.Height, Combine(placement, _matrix, nameof(pattern)));
+        var matrix = Combine(placement, _matrix, nameof(pattern), nameof(pattern));
+        var cell = pattern.Cell();
+        DeepestPattern = Math.Max(DeepestPattern, pattern.Depth);
+        var resource = new PatternResource(cell, pattern.Width, pattern.Height, matrix);
 
         Record((sb, sink) =>
         {
@@ -351,8 +353,15 @@ public sealed class PdfPageDrawing
     /// points past what a number holds or, with the transform in force, past 2,147,483,647.</exception>
     [AddedVersion("1.3.0")]
     [Description("Rotates later drawing by an angle in degrees around a centre point.")]
-    public void Rotate(double degrees, double centerX = 0, double centerY = 0) =>
-        Apply(PdfMatrix.CreateRotation(degrees, centerX, centerY), nameof(degrees), nameof(centerX), nameof(centerY));
+    public void Rotate(double degrees, double centerX = 0, double centerY = 0)
+    {
+        var rotation = PdfMatrix.CreateRotation(degrees, centerX, centerY);
+        // The angle sets the axes; the centre sets only the offsets, and under a rotation already in force either
+        // coordinate can move either offset, so centerX is named when it goes too far alone, else centerY.
+        var aroundX = PdfMatrix.CreateRotation(degrees, centerX, 0);
+        string centre = MovesTooFar(aroundX.E, aroundX.F) ? nameof(centerX) : nameof(centerY);
+        _matrix = Combine(rotation, _matrix, nameof(degrees), nameof(degrees), centre, centre);
+    }
 
     /// <summary>
     /// Saves the current transform and clips, for the matching <see cref="Restore"/>.
@@ -376,7 +385,7 @@ public sealed class PdfPageDrawing
     /// would be written with no area (a factor written as 0) or past 2,147,483,647.</exception>
     [AddedVersion("1.3.0")]
     [Description("Scales later drawing by a horizontal and a vertical factor.")]
-    public void Scale(double scaleX, double scaleY) => Apply(PdfMatrix.CreateScale(scaleX, scaleY), nameof(scaleX), nameof(scaleX), nameof(scaleY));
+    public void Scale(double scaleX, double scaleY) => _matrix = Combine(PdfMatrix.CreateScale(scaleX, scaleY), _matrix, nameof(scaleX), nameof(scaleY));
 
     /// <summary>
     /// Strokes <paramref name="path"/> with a colour.
@@ -416,7 +425,7 @@ public sealed class PdfPageDrawing
     /// not finite, is past 2,147,483,647, or would be written with no area (a singular matrix).</exception>
     [AddedVersion("1.3.0")]
     [Description("Applies a matrix to later drawing, before the transform already in force.")]
-    public void Transform(PdfMatrix matrix) => Apply(matrix, nameof(matrix));
+    public void Transform(PdfMatrix matrix) => _matrix = Combine(matrix, _matrix, nameof(matrix), nameof(matrix));
 
     /// <summary>
     /// Moves later drawing by (<paramref name="x"/>, <paramref name="y"/>) points.
@@ -427,7 +436,13 @@ public sealed class PdfPageDrawing
     /// page past 2,147,483,647.</exception>
     [AddedVersion("1.3.0")]
     [Description("Moves later drawing by a horizontal and a vertical distance in points.")]
-    public void Translate(double x, double y) => Apply(PdfMatrix.CreateTranslation(x, y), nameof(x), nameof(x), nameof(y));
+    public void Translate(double x, double y)
+    {
+        var move = PdfMatrix.CreateTranslation(x, y);
+        // Under a rotation in force either value can move either offset, so x is named when it goes too far alone.
+        string name = MovesTooFar(x, 0) ? nameof(x) : nameof(y);
+        _matrix = Combine(move, _matrix, name, name);
+    }
 
     #endregion
 
@@ -459,15 +474,14 @@ public sealed class PdfPageDrawing
 
     #region Private Methods
 
-    // Puts a transform in force before the current one; the current one is kept when the result is refused.
-    private void Apply(PdfMatrix matrix, string paramName, string? xName = null, string? yName = null) =>
-        _matrix = Combine(matrix, _matrix, paramName, xName, yName);
-
-    // Combines two transforms, naming the caller's parameter when the result would be written badly (D-020): not
-    // finite, past what a PDF reader handles, or with no area, so everything drawn under it would vanish. A cause in
-    // the x axis or the x offset names xName, one in the y axis or the y offset names yName, when they are given.
-    private static PdfMatrix Combine(PdfMatrix first, PdfMatrix then, string paramName, string? xName = null, string? yName = null)
+    // Combines two transforms; the current one is kept when the result is refused. The caller's parameter is named
+    // when the result would be written badly (D-020): not finite, past what a PDF reader handles, or with no area, so
+    // everything drawn under it would vanish. A cause in the x axis names xName and one in the y axis yName; a cause
+    // in the offsets names offsetXName or offsetYName, which default to the axis names.
+    private static PdfMatrix Combine(PdfMatrix first, PdfMatrix then, string xName, string yName, string? offsetXName = null, string? offsetYName = null)
     {
+        offsetXName ??= xName;
+        offsetYName ??= yName;
         PdfMatrix result;
         try
         {
@@ -475,23 +489,32 @@ public sealed class PdfPageDrawing
         }
         catch (ArgumentOutOfRangeException)
         {
-            throw new ArgumentOutOfRangeException(paramName, "Combined with the transform in force, the value gives a transform that is not finite.");
+            throw new ArgumentOutOfRangeException(offsetXName, "Combined with the transform in force, the value gives a transform that is not finite.");
         }
 
         const string TooLarge = "Combined with the transform in force, the value moves or scales the page past what a PDF reader handles.";
-        if (DrawingNumber.IsTooLarge(result.A) || DrawingNumber.IsTooLarge(result.B)) throw new ArgumentOutOfRangeException(xName ?? paramName, TooLarge);
-        if (DrawingNumber.IsTooLarge(result.C) || DrawingNumber.IsTooLarge(result.D)) throw new ArgumentOutOfRangeException(yName ?? paramName, TooLarge);
-        if (DrawingNumber.IsTooLarge(result.E)) throw new ArgumentOutOfRangeException(xName ?? paramName, TooLarge);
-        if (DrawingNumber.IsTooLarge(result.F)) throw new ArgumentOutOfRangeException(yName ?? paramName, TooLarge);
+        if (DrawingNumber.IsTooLarge(result.A) || DrawingNumber.IsTooLarge(result.B)) throw new ArgumentOutOfRangeException(xName, TooLarge);
+        if (DrawingNumber.IsTooLarge(result.C) || DrawingNumber.IsTooLarge(result.D)) throw new ArgumentOutOfRangeException(yName, TooLarge);
+        if (DrawingNumber.IsTooLarge(result.E)) throw new ArgumentOutOfRangeException(offsetXName, TooLarge);
+        if (DrawingNumber.IsTooLarge(result.F)) throw new ArgumentOutOfRangeException(offsetYName, TooLarge);
         if (DrawingNumber.Collapses(result))
         {
-            string name = DrawingNumber.Written(result.A) == 0 && DrawingNumber.Written(result.B) == 0 ? xName ?? paramName
-                : DrawingNumber.Written(result.C) == 0 && DrawingNumber.Written(result.D) == 0 ? yName ?? paramName
-                : paramName;
+            // The y axis is named only when it alone is written as 0; otherwise the x axis, or the whole, is the cause.
+            bool xGone = DrawingNumber.Written(result.A) == 0 && DrawingNumber.Written(result.B) == 0;
+            bool yGone = DrawingNumber.Written(result.C) == 0 && DrawingNumber.Written(result.D) == 0;
+            string name = yGone && !xGone ? yName : xName;
             throw new ArgumentOutOfRangeException(name, "Combined with the transform in force, the value collapses later drawing: the transform would be written with no area.");
         }
 
         return result;
+    }
+
+    // Returns whether moving by (dx, dy) under the transform in force puts the offset past what a PDF reader handles
+    // (or makes it not finite).
+    private bool MovesTooFar(double dx, double dy)
+    {
+        double e = dx * _matrix.A + dy * _matrix.C + _matrix.E, f = dx * _matrix.B + dy * _matrix.D + _matrix.F;
+        return !(Math.Abs(e) <= DrawingNumber.MaxMagnitude && Math.Abs(f) <= DrawingNumber.MaxMagnitude);
     }
 
     // Returns a corner coordinate made from finite values, naming the caller's parameter when it is not finite.

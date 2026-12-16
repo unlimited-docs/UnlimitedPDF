@@ -27,8 +27,14 @@ internal static class DrawingNumber
     /// </summary>
     /// <param name="matrix">The transform.</param>
     /// <returns>True when the written transform collapses the page.</returns>
-    public static bool Collapses(PdfMatrix matrix) =>
-        Written(matrix.A) * Written(matrix.D) - Written(matrix.B) * Written(matrix.C) == 0;
+    public static bool Collapses(PdfMatrix matrix)
+    {
+        // The written values are whole numbers of millionths, so the area is compared exactly in 128 bits: in doubles,
+        // a written singular matrix such as 0.1 0.3 0.3 0.9 gives a tiny non-zero area.
+        long high = Math.BigMul(Millionths(matrix.A), Millionths(matrix.D), out long low);
+        long otherHigh = Math.BigMul(Millionths(matrix.B), Millionths(matrix.C), out long otherLow);
+        return high == otherHigh && low == otherLow;
+    }
 
     /// <summary>
     /// Throws when <paramref name="value"/> is not finite or is past <see cref="MaxMagnitude"/>.
@@ -40,6 +46,19 @@ internal static class DrawingNumber
     public static void Ensure(double value, string paramName, string message = "The value must be a finite number of points.")
     {
         Guard.Finite(value, paramName, message);
+        if (IsTooLarge(value)) throw new ArgumentOutOfRangeException(paramName, value, TooLargeMessage);
+    }
+
+    /// <summary>
+    /// Throws when <paramref name="value"/> is negative, not finite, or past <see cref="MaxMagnitude"/>.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="paramName">The caller's parameter.</param>
+    /// <param name="message">The message when the value is negative or not finite.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative, not finite, or too large to write.</exception>
+    public static void EnsureNonNegative(double value, string paramName, string message)
+    {
+        Guard.NonNegative(value, paramName, message);
         if (IsTooLarge(value)) throw new ArgumentOutOfRangeException(paramName, value, TooLargeMessage);
     }
 
@@ -66,11 +85,26 @@ internal static class DrawingNumber
     public static bool IsTooLarge(double value) => Math.Abs(value) > MaxMagnitude;
 
     /// <summary>
+    /// Returns whether a value that is not 0 is written as 0.
+    /// </summary>
+    /// <param name="value">A finite value.</param>
+    /// <returns>True when the value is not 0 but is written as 0.</returns>
+    public static bool IsWrittenAsZero(double value) => value != 0 && Written(value) == 0;
+
+    /// <summary>
     /// Returns <paramref name="value"/> as it is written, at most six decimals (PR-006).
     /// </summary>
     /// <param name="value">A finite value.</param>
     /// <returns>The written value.</returns>
     public static double Written(double value) => double.Parse(PdfNumber.Format(value), CultureInfo.InvariantCulture);
+
+    #endregion
+
+    #region Private Methods
+
+    // A value at most MaxMagnitude, as it is written, in whole millionths (at most about 2.1e15, so it fits a long).
+    private static long Millionths(double value) =>
+        (long)(decimal.Parse(PdfNumber.Format(value), NumberStyles.Float, CultureInfo.InvariantCulture) * 1_000_000m);
 
     #endregion
 

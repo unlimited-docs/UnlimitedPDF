@@ -172,7 +172,7 @@ public class DrawingGlyphRunTests
     [Theory]
     [InlineData(2e9, 1)]
     [InlineData(6, 0.000001)]
-    public void A_run_placed_past_what_a_number_holds_is_refused_at_the_call(double advance, double fontSize)
+    public void A_run_placed_past_what_a_reader_handles_is_refused_at_the_call(double advance, double fontSize)
     {
         // Each value is one a PDF reader handles, but together they place a glyph past it (D-020, review R-SEC02).
         var (font, g) = Font("a");

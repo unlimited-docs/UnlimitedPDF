@@ -15,6 +15,7 @@ internal static class GoldenDocuments
     public const string DrawingCustomPage = "drawing-custom-page";
     public const string DrawingGlyphRun = "drawing-glyph-run";
     public const string DrawingRawPicture = "drawing-raw-picture";
+    public const string DrawingSample = "drawing-sample"; // the Drawing demo's sample, saved by GoldenOutputTests
     public const string DrawingTopLeft = "drawing-top-left";
     public const string FlowKeep = "flow-keep";
     public const string HeaderFooter = "header-footer";
@@ -114,23 +115,6 @@ internal static class GoldenDocuments
         return document;
     }
 
-    // A top-left origin surface: y grows downward, and pictures and pattern cells stay upright (AC-25).
-    private static PdfDocument BuildDrawingTopLeft()
-    {
-        var document = new PdfDocument();
-        var drawing = document.AddPage(300, 200).GetDrawing(PdfDrawingOrigin.TopLeft);
-        drawing.Fill(new PdfPath().AddRectangle(10, 10, 100, 40), PdfColor.FromRgb(0, 128, 255));
-        drawing.Stroke(new PdfPath().MoveTo(10, 60).LineTo(110, 60), PdfColor.Black);
-        // Red is the picture's top-left corner, so an upright picture shows red at the top left (AC-25).
-        var picture = PdfImage.FromFile(Fixtures.Jpeg("rgb-baseline.jpg"));
-        drawing.DrawImage(picture, 130, 10, 20, 40);
-        drawing.Fill(new PdfPath().AddRectangle(160, 10, 60, 60), new PdfTilingPattern(10, 10, cell => cell.Fill(new PdfPath().AddRectangle(0, 0, 5, 5), PdfColor.Black)));
-        drawing.Translate(20, 100);
-        drawing.Scale(2, 1);
-        drawing.Fill(new PdfPath().AddRectangle(0, 0, 30, 30), PdfColor.FromRgb(0, 160, 0), opacity: 0.5);
-        return document;
-    }
-
     // Glyph runs in an embedded font made in code (D-028, PR-011): a ligature (one glyph for two characters), a mark
     // with no text of its own, offsets right and up, a colour and an opacity, on both origins. The font program is
     // compressed by the runtime's zlib, so this golden is compared as objects text (GoldenFiles.ObjectsText).
@@ -189,6 +173,23 @@ internal static class GoldenDocuments
         var topLeft = document.AddPage(200, 150).GetDrawing(PdfDrawingOrigin.TopLeft);
         topLeft.DrawImage(withAlpha, 10, 10, 80, 60);
         topLeft.Fill(new PdfPath().AddRectangle(10, 80, 180, 60), new PdfImagePattern(withoutAlpha, 16, 12, 4, 2));
+        return document;
+    }
+
+    // A top-left origin surface: y grows downward, and pictures and pattern cells stay upright (AC-25).
+    private static PdfDocument BuildDrawingTopLeft()
+    {
+        var document = new PdfDocument();
+        var drawing = document.AddPage(300, 200).GetDrawing(PdfDrawingOrigin.TopLeft);
+        drawing.Fill(new PdfPath().AddRectangle(10, 10, 100, 40), PdfColor.FromRgb(0, 128, 255));
+        drawing.Stroke(new PdfPath().MoveTo(10, 60).LineTo(110, 60), PdfColor.Black);
+        // Red is the picture's top-left corner, so an upright picture shows red at the top left (AC-25).
+        var picture = PdfImage.FromFile(Fixtures.Jpeg("rgb-baseline.jpg"));
+        drawing.DrawImage(picture, 130, 10, 20, 40);
+        drawing.Fill(new PdfPath().AddRectangle(160, 10, 60, 60), new PdfTilingPattern(10, 10, cell => cell.Fill(new PdfPath().AddRectangle(0, 0, 5, 5), PdfColor.Black)));
+        drawing.Translate(20, 100);
+        drawing.Scale(2, 1);
+        drawing.Fill(new PdfPath().AddRectangle(0, 0, 30, 30), PdfColor.FromRgb(0, 160, 0), opacity: 0.5);
         return document;
     }
 
