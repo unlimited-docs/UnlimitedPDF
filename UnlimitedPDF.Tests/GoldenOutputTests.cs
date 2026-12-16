@@ -48,8 +48,8 @@ public class GoldenOutputTests
     {
         // AC-16 as D-023 reads it: the browser writes LF and Windows CRLF, and the files are otherwise the same. One
         // golden serves both, so a save on either platform that differs in anything but line ends fails here.
-        var picture = PdfImage.FromFile(Path.Combine(Fixtures.DemoWebRoot(), "images", "dock.jpg"));
-        var font = PdfFont.FromFile(Path.Combine(Fixtures.DemoWebRoot(), "fonts", "NotoSans-Regular.ttf"));
+        var picture = PdfImage.FromFile(Path.Combine(DemoWebRoot(), "images", "dock.jpg"));
+        var font = PdfFont.FromFile(Path.Combine(DemoWebRoot(), "fonts", "NotoSans-Regular.ttf"));
         byte[] bytes;
         using (new CultureScope(""))
             bytes = PdfPageReader.SaveBytes(DrawingSample.Build(new DrawingInput(), picture, font));
@@ -70,6 +70,9 @@ public class GoldenOutputTests
         Assert.True(expected is not null, $"Golden file '{GoldenFiles.ObjectsPathFor(name)}' is missing. Capture it only from a build without the change under test, with {GoldenFiles.CaptureVariable}=1.");
         Assert.Equal(expected, actual);
     }
+
+    private static string DemoWebRoot([System.Runtime.CompilerServices.CallerFilePath] string source = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "..", "UnlimitedPDF.Demos.BlazorWasm", "wwwroot"));
 
     #endregion
 
