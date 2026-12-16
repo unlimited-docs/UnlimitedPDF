@@ -509,14 +509,6 @@ public sealed class PdfPageDrawing
         return result;
     }
 
-    // Returns whether moving by (dx, dy) under the transform in force puts the offset past what a PDF reader handles
-    // (or makes it not finite).
-    private bool MovesTooFar(double dx, double dy)
-    {
-        double e = dx * _matrix.A + dy * _matrix.C + _matrix.E, f = dx * _matrix.B + dy * _matrix.D + _matrix.F;
-        return !(Math.Abs(e) <= DrawingNumber.MaxMagnitude && Math.Abs(f) <= DrawingNumber.MaxMagnitude);
-    }
-
     // Returns a corner coordinate made from finite values, naming the caller's parameter when it is not finite.
     private static double Corner(double value, string paramName)
     {
@@ -528,6 +520,14 @@ public sealed class PdfPageDrawing
     {
         if (!Enum.IsDefined(typeof(PdfFillRule), rule))
             throw new ArgumentOutOfRangeException(nameof(rule), rule, "The fill rule is not a defined value.");
+    }
+
+    // Returns whether moving by (dx, dy) under the transform in force puts the offset past what a PDF reader handles
+    // (or makes it not finite).
+    private bool MovesTooFar(double dx, double dy)
+    {
+        var (e, f) = _matrix.TransformPoint(dx, dy);
+        return !double.IsFinite(e) || !double.IsFinite(f) || DrawingNumber.IsTooLarge(e) || DrawingNumber.IsTooLarge(f);
     }
 
     // Records a drawing command with the clips and transform in force now.

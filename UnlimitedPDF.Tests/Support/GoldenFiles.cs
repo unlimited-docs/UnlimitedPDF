@@ -36,7 +36,6 @@ internal static class GoldenFiles
     /// <param name="bytes">The saved PDF.</param>
     public static void CaptureIfRequested(string name, byte[] bytes) => Capture(PathFor(name), bytes);
 
-
     /// <summary>
     /// Writes <paramref name="text"/> as the objects golden file for <paramref name="name"/> when capture is
     /// requested and no golden file exists yet.
@@ -44,7 +43,6 @@ internal static class GoldenFiles
     /// <param name="name">The golden document's name.</param>
     /// <param name="text">The objects text (<see cref="ObjectsText"/>).</param>
     public static void CaptureObjectsIfRequested(string name, string text) => Capture(ObjectsPathFor(name), Encoding.UTF8.GetBytes(text));
-
 
     /// <summary>
     /// Returns the objects golden file path for <paramref name="name"/>: one file for every line-ending flavor.
@@ -90,7 +88,6 @@ internal static class GoldenFiles
         return text.ToString();
     }
 
-
     /// <summary>
     /// Returns the golden file path for <paramref name="name"/>. The library writes the platform line ending,
     /// so each line-ending flavor has its own file.
@@ -103,7 +100,6 @@ internal static class GoldenFiles
         return Path.Combine(ProjectDirectory(), "Golden", $"{name}.{lineEnding}.pdf");
     }
 
-
     /// <summary>
     /// Returns the objects golden file for <paramref name="name"/>, with its line ends read as LF whatever Git wrote,
     /// or null when it does not exist.
@@ -115,7 +111,6 @@ internal static class GoldenFiles
         var path = ObjectsPathFor(name);
         return File.Exists(path) ? File.ReadAllText(path, Encoding.UTF8).Replace("\r\n", "\n", StringComparison.Ordinal) : null;
     }
-
 
     #endregion
 

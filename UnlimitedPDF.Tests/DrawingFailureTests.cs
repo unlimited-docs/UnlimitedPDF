@@ -146,6 +146,12 @@ public class DrawingFailureTests
         Assert.Equal("width", Assert.Throws<ArgumentOutOfRangeException>(() => new PdfPath().AddRectangle(0, 0, 3e9, 1)).ParamName);
         Assert.Equal("height", Assert.Throws<ArgumentOutOfRangeException>(() => new PdfPath().AddEllipse(0, 0, 1, 3e9)).ParamName);
 
+        // A box whose far edge alone goes too far names the size and leaves the path as it was (L4-08).
+        var boxes = new PdfPath();
+        Assert.Equal("width", Assert.Throws<ArgumentOutOfRangeException>(() => boxes.AddRectangle(2e9, 0, 2e9, 1)).ParamName);
+        Assert.Equal("height", Assert.Throws<ArgumentOutOfRangeException>(() => boxes.AddEllipse(0, 2e9, 10, 2e8)).ParamName);
+        Assert.True(boxes.IsEmpty);
+
         // The exact values next to them still draw: a millionth, a width of 0, and stops at 0 and 1.
         drawing.Stroke(new PdfPath().MoveTo(0, 0).LineTo(10, 10), PdfColor.Black, new PdfStrokeStyle { Width = 0, Dash = new[] { 0.000001, 0 } });
         drawing.Fill(new PdfPath().AddRectangle(0, 0, 10, 10), new PdfLinearGradient(0, 0, 0.000001, 0, Stops(0, 1)));

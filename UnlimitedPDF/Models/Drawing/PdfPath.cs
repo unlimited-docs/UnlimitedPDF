@@ -55,6 +55,7 @@ public sealed class PdfPath
         DrawingNumber.Ensure(y, nameof(y));
         DrawingNumber.EnsureNonNegative(width, nameof(width), SizeMessage);
         DrawingNumber.EnsureNonNegative(height, nameof(height), SizeMessage);
+        EnsureFarEdges(x, y, width, height);
 
         double rx = width / 2, ry = height / 2, cx = x + rx, cy = y + ry, kx = rx * Kappa, ky = ry * Kappa;
         MoveTo(cx + rx, cy);
@@ -82,6 +83,7 @@ public sealed class PdfPath
         DrawingNumber.Ensure(y, nameof(y));
         DrawingNumber.EnsureNonNegative(width, nameof(width), SizeMessage);
         DrawingNumber.EnsureNonNegative(height, nameof(height), SizeMessage);
+        EnsureFarEdges(x, y, width, height);
 
         MoveTo(x, y);
         LineTo(x + width, y);
@@ -183,6 +185,14 @@ public sealed class PdfPath
     #endregion
 
     #region Private Methods
+
+    // Checks a box's far edges before any segment is added, so a refused box leaves the path as it was and names the
+    // size that goes too far (review Pass 4, L4-08).
+    private static void EnsureFarEdges(double x, double y, double width, double height)
+    {
+        DrawingNumber.Ensure(x + width, nameof(width));
+        DrawingNumber.Ensure(y + height, nameof(height));
+    }
 
     private void EnsureOpen(string method)
     {
