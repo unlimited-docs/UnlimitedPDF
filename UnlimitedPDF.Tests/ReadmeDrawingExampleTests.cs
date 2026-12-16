@@ -133,6 +133,18 @@ public sealed class ReadmeDrawingExampleTests : IDisposable
     }
 
     [Fact]
+    public void Font_collections_and_the_embedding_permission_query_say_they_come_in_1_3_0()
+    {
+        // D-042: the font features that come with this work are labelled like drawing (D-029).
+        foreach (var text in new[] { RepositoryDocs.Read(Path.Combine("nuget", "README.md")), RepositoryDocs.Read(Path.Combine("docs", "guides", "fonts-and-languages.md")) })
+        {
+            Assert.Contains("and, from 1.3.0, one face of a font collection (`.ttc` or `.otc`)", text, StringComparison.Ordinal);
+            Assert.Contains("`PdfFont.GetEmbeddingPermission(bytes)` (from 1.3.0)", text, StringComparison.Ordinal);
+        }
+        Assert.Contains("and, from 1.3.0, one face of a `.ttc` or `.otc` collection)", RepositoryDocs.Read(Path.Combine("UnlimitedPDF.Demos.BlazorWasm", "wwwroot", "llms.txt")), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_guide_example_is_the_code_this_test_runs()
     {
         // Every line of the guide's code, with its file names, is a line of the test above (with At(...) around the
