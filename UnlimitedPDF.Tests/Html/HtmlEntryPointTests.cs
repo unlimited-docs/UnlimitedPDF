@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using static UnlimitedPDF.Tests.Html.HtmlLayoutTests;
 
@@ -201,6 +202,25 @@ public class HtmlEntryPointTests
         string csproj = File.ReadAllText(RepositoryFile(Path.Combine("UnlimitedPDF", "UnlimitedPDF.csproj")));
         var packages = Regex.Matches(csproj, "PackageReference Include=\"([^\"]+)\"").Cast<Match>().Select(m => m.Groups[1].Value).Distinct();
         Assert.Equal(new[] { "Microsoft.AspNetCore.Components.Web" }, packages);
+    }
+
+    [Fact]
+    public void The_library_resolves_no_package_with_a_known_vulnerability_on_net10()
+    {
+        // SEC-07 (D-033, D-039): Microsoft.AspNetCore.Components.Web 10.0.0 brings Microsoft.Extensions.Validation
+        // 10.0.0, which has a known high-severity vulnerability (GHSA-rqwp-67g9-2w53); 10.0.16 brings the fixed version.
+        var patched = new Version(10, 0, 16);
+        string csproj = File.ReadAllText(RepositoryFile(Path.Combine("UnlimitedPDF", "UnlimitedPDF.csproj")));
+        var group = Regex.Match(csproj, @"<ItemGroup Condition=""'\$\(TargetFramework\)' == 'net10\.0'"">\s*<PackageReference Include=""Microsoft\.AspNetCore\.Components\.Web"" Version=""([^""]+)""");
+        Assert.True(group.Success, "The net10.0 package reference was not found.");
+        Assert.True(Version.Parse(group.Groups[1].Value) >= patched, $"net10.0 references Microsoft.AspNetCore.Components.Web {group.Groups[1].Value}.");
+
+        // The version restore resolved, which is what ships: the assets file is written by every restore of the library.
+        using var assets = JsonDocument.Parse(File.ReadAllText(RepositoryFile(Path.Combine("UnlimitedPDF", "obj", "project.assets.json"))));
+        var resolved = assets.RootElement.GetProperty("targets").GetProperty("net10.0").EnumerateObject()
+            .Select(library => library.Name.Split('/'))
+            .Single(parts => parts[0].Equals("Microsoft.Extensions.Validation", StringComparison.OrdinalIgnoreCase));
+        Assert.True(Version.Parse(resolved[1]) >= patched, $"net10.0 resolves Microsoft.Extensions.Validation {resolved[1]}.");
     }
 
     [Fact]
