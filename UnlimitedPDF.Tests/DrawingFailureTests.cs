@@ -150,6 +150,8 @@ public class DrawingFailureTests
         var boxes = new PdfPath();
         Assert.Equal("width", Assert.Throws<ArgumentOutOfRangeException>(() => boxes.AddRectangle(2e9, 0, 2e9, 1)).ParamName);
         Assert.Equal("height", Assert.Throws<ArgumentOutOfRangeException>(() => boxes.AddEllipse(0, 2e9, 10, 2e8)).ParamName);
+        // At the limit, the ellipse's top (y + height/2 + height/2) rounds a step past y + height (L4-09).
+        Assert.Equal("height", Assert.Throws<ArgumentOutOfRangeException>(() => boxes.AddEllipse(-2147483647, 2144842757.3187573, 2640889.681242821, 2640889.681242821)).ParamName);
         Assert.True(boxes.IsEmpty);
 
         // The exact values next to them still draw: a millionth, a width of 0, and stops at 0 and 1.

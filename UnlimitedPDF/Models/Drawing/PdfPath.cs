@@ -58,6 +58,9 @@ public sealed class PdfPath
         EnsureFarEdges(x, y, width, height);
 
         double rx = width / 2, ry = height / 2, cx = x + rx, cy = y + ry, kx = rx * Kappa, ky = ry * Kappa;
+        // cx + rx can round a step past x + width at the limit, so every point is checked before any is added (L4-09).
+        foreach (double px in new[] { cx - rx, cx - kx, cx + kx, cx + rx }) DrawingNumber.Ensure(px, nameof(width));
+        foreach (double py in new[] { cy - ry, cy - ky, cy + ky, cy + ry }) DrawingNumber.Ensure(py, nameof(height));
         MoveTo(cx + rx, cy);
         CurveTo(cx + rx, cy + ky, cx + kx, cy + ry, cx, cy + ry);
         CurveTo(cx - kx, cy + ry, cx - rx, cy + ky, cx - rx, cy);
