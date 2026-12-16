@@ -23,7 +23,8 @@ public sealed class PdfTilingPattern : PdfPattern
     /// <param name="drawCell">Draws the cell on a surface whose origin is the cell's bottom-left corner; drawing
     /// outside the cell is cut off.</param>
     /// <exception cref="ArgumentNullException"><paramref name="drawCell"/> is null.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A size is not a finite number greater than zero.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A size is not a finite number greater than zero, is written as 0,
+    /// or is past 2,147,483,647.</exception>
     [AddedVersion("1.3.0")]
     [Description("Creates a tiling pattern whose cell is drawn through a drawing surface.")]
     public PdfTilingPattern(double width, double height, Action<PdfPageDrawing> drawCell)

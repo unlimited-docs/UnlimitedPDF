@@ -45,13 +45,13 @@ public sealed class PdfPath
     /// <param name="width">The box width, in points.</param>
     /// <param name="height">The box height, in points.</param>
     /// <returns>This path.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">A value is not finite, or a size is negative.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A value is not finite or is past 2,147,483,647, or a size is negative.</exception>
     [AddedVersion("1.3.0")]
     [Description("Adds a closed ellipse subpath that fits a box.")]
     public PdfPath AddEllipse(double x, double y, double width, double height)
     {
-        Guard.Finite(x, nameof(x));
-        Guard.Finite(y, nameof(y));
+        DrawingNumber.Ensure(x, nameof(x));
+        DrawingNumber.Ensure(y, nameof(y));
         Guard.NonNegative(width, nameof(width));
         Guard.NonNegative(height, nameof(height));
 
@@ -72,13 +72,13 @@ public sealed class PdfPath
     /// <param name="width">The width, in points.</param>
     /// <param name="height">The height, in points.</param>
     /// <returns>This path.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">A value is not finite, or a size is negative.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A value is not finite or is past 2,147,483,647, or a size is negative.</exception>
     [AddedVersion("1.3.0")]
     [Description("Adds a closed rectangle subpath.")]
     public PdfPath AddRectangle(double x, double y, double width, double height)
     {
-        Guard.Finite(x, nameof(x));
-        Guard.Finite(y, nameof(y));
+        DrawingNumber.Ensure(x, nameof(x));
+        DrawingNumber.Ensure(y, nameof(y));
         Guard.NonNegative(width, nameof(width));
         Guard.NonNegative(height, nameof(height));
 
@@ -115,18 +115,18 @@ public sealed class PdfPath
     /// <param name="x">The end point's x-coordinate, in points.</param>
     /// <param name="y">The end point's y-coordinate, in points.</param>
     /// <returns>This path.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">A value is not finite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A value is not finite or is past 2,147,483,647.</exception>
     /// <exception cref="InvalidOperationException">No subpath is open.</exception>
     [AddedVersion("1.3.0")]
     [Description("Adds a cubic Bezier curve from the current point to an end point through two control points.")]
     public PdfPath CurveTo(double x1, double y1, double x2, double y2, double x, double y)
     {
-        Guard.Finite(x1, nameof(x1));
-        Guard.Finite(y1, nameof(y1));
-        Guard.Finite(x2, nameof(x2));
-        Guard.Finite(y2, nameof(y2));
-        Guard.Finite(x, nameof(x));
-        Guard.Finite(y, nameof(y));
+        DrawingNumber.Ensure(x1, nameof(x1));
+        DrawingNumber.Ensure(y1, nameof(y1));
+        DrawingNumber.Ensure(x2, nameof(x2));
+        DrawingNumber.Ensure(y2, nameof(y2));
+        DrawingNumber.Ensure(x, nameof(x));
+        DrawingNumber.Ensure(y, nameof(y));
         EnsureOpen(nameof(CurveTo));
         _segments.Add(new PathSegment(PathSegmentKind.Curve, new[] { x1, y1, x2, y2, x, y }));
         return this;
@@ -138,14 +138,14 @@ public sealed class PdfPath
     /// <param name="x">The end point's x-coordinate, in points.</param>
     /// <param name="y">The end point's y-coordinate, in points.</param>
     /// <returns>This path.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">A value is not finite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A value is not finite or is past 2,147,483,647.</exception>
     /// <exception cref="InvalidOperationException">No subpath is open.</exception>
     [AddedVersion("1.3.0")]
     [Description("Adds a straight line from the current point to an end point.")]
     public PdfPath LineTo(double x, double y)
     {
-        Guard.Finite(x, nameof(x));
-        Guard.Finite(y, nameof(y));
+        DrawingNumber.Ensure(x, nameof(x));
+        DrawingNumber.Ensure(y, nameof(y));
         EnsureOpen(nameof(LineTo));
         _segments.Add(new PathSegment(PathSegmentKind.Line, new[] { x, y }));
         return this;
@@ -157,13 +157,13 @@ public sealed class PdfPath
     /// <param name="x">The start point's x-coordinate, in points.</param>
     /// <param name="y">The start point's y-coordinate, in points.</param>
     /// <returns>This path.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">A value is not finite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A value is not finite or is past 2,147,483,647.</exception>
     [AddedVersion("1.3.0")]
     [Description("Starts a new subpath at a point.")]
     public PdfPath MoveTo(double x, double y)
     {
-        Guard.Finite(x, nameof(x));
-        Guard.Finite(y, nameof(y));
+        DrawingNumber.Ensure(x, nameof(x));
+        DrawingNumber.Ensure(y, nameof(y));
         _segments.Add(new PathSegment(PathSegmentKind.Move, new[] { x, y }));
         _open = true;
         return this;

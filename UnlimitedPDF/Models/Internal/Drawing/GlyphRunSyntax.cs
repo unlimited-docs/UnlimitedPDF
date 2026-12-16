@@ -30,7 +30,7 @@ internal static class GlyphRunSyntax
         {
             double target = (origin + run.OffsetsX[i]) * 1000 / fontSize;
             adjustments[i] = Math.Round(pen - target, 3);
-            if (!double.IsFinite(target) || !double.IsFinite(adjustments[i])) return null;
+            if (!double.IsFinite(target) || !double.IsFinite(adjustments[i]) || DrawingNumber.IsTooLarge(adjustments[i])) return null;
             pen = target + Math.Round(font.Instance.Advance(run.GlyphIds[i]) * 1000.0 / unitsPerEm);
             origin += run.Advances[i];
         }

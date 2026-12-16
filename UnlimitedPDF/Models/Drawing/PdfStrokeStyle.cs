@@ -76,7 +76,7 @@ public sealed class PdfStrokeStyle
     /// zero.
     /// </summary>
     /// <exception cref="ArgumentException">The pattern is empty, or every length is zero.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A length is negative or not finite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A length is negative, not finite, or past 2,147,483,647.</exception>
     [AddedVersion("1.3.0")]
     [Description("Gets or sets the dash pattern as dash and gap lengths in points, or null for a solid line.")]
     public IReadOnlyList<double>? Dash
@@ -95,6 +95,7 @@ public sealed class PdfStrokeStyle
             foreach (double length in copy)
             {
                 Guard.NonNegative(length, nameof(value), "Each dash length must be a finite number of points, zero or greater.");
+                DrawingNumber.Ensure(length, nameof(value));
             }
             if (copy.All(length => length == 0)) throw new ArgumentException("A dash pattern needs at least one length greater than zero.", nameof(value));
             _dash = Array.AsReadOnly(copy);
@@ -104,7 +105,7 @@ public sealed class PdfStrokeStyle
     /// <summary>
     /// Gets or sets how far into the dash pattern the stroke starts, in points (default 0).
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">The value is negative or not finite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative, not finite, or past 2,147,483,647.</exception>
     [AddedVersion("1.3.0")]
     [Description("Gets or sets how far into the dash pattern the stroke starts, in points.")]
     public double DashPhase
@@ -113,6 +114,7 @@ public sealed class PdfStrokeStyle
         set
         {
             Guard.NonNegative(value, nameof(value), "The dash phase must be a finite number of points, zero or greater.");
+            DrawingNumber.Ensure(value, nameof(value));
             _dashPhase = value;
         }
     }
@@ -137,7 +139,7 @@ public sealed class PdfStrokeStyle
     /// Gets or sets the longest a miter corner may reach, as a multiple of the line width, before it is cut to a bevel
     /// (default 10).
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">The value is below 1 or not finite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The value is below 1, not finite, or past 2,147,483,647.</exception>
     [AddedVersion("1.3.0")]
     [Description("Gets or sets the longest a miter corner may reach, as a multiple of the line width.")]
     public double MiterLimit
@@ -147,6 +149,7 @@ public sealed class PdfStrokeStyle
         {
             if (double.IsNaN(value) || double.IsInfinity(value) || value < 1)
                 throw new ArgumentOutOfRangeException(nameof(value), value, "The miter limit must be a finite number, 1 or greater.");
+            DrawingNumber.Ensure(value, nameof(value));
             _miterLimit = value;
         }
     }
@@ -154,7 +157,7 @@ public sealed class PdfStrokeStyle
     /// <summary>
     /// Gets or sets the line width, in points (default 1); 0 draws the thinnest line the device can show.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">The value is negative or not finite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative, not finite, or past 2,147,483,647.</exception>
     [AddedVersion("1.3.0")]
     [Description("Gets or sets the line width, in points.")]
     public double Width
@@ -163,6 +166,7 @@ public sealed class PdfStrokeStyle
         set
         {
             Guard.NonNegative(value, nameof(value), "The line width must be a finite number of points, zero or greater.");
+            DrawingNumber.Ensure(value, nameof(value));
             _width = value;
         }
     }

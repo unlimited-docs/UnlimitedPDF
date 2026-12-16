@@ -29,6 +29,9 @@ public abstract class PdfGradient
             if (list[i] is null) throw new ArgumentException("A stop is null.", nameof(stops));
             if (i > 0 && list[i].Offset < list[i - 1].Offset)
                 throw new ArgumentException("The stops' offsets must be in ascending order.", nameof(stops));
+            // Equal offsets make a hard edge; offsets that differ by less than a millionth would be written as one.
+            if (i > 0 && list[i].Offset != list[i - 1].Offset && DrawingNumber.Written(list[i].Offset) == DrawingNumber.Written(list[i - 1].Offset))
+                throw new ArgumentException("Two stops' offsets differ by less than a millionth, so they would be written as the same offset.", nameof(stops));
         }
         Stops = Array.AsReadOnly(list);
     }

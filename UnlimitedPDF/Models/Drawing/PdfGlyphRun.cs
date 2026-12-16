@@ -26,7 +26,7 @@ public sealed class PdfGlyphRun
     /// or no glyph's cluster starts at the beginning of the text, which would leave its first characters to no
     /// glyph.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A glyph ID is negative or above 65,535, an advance or offset is
-    /// not finite, or a cluster index is outside the text.</exception>
+    /// not finite or is past 2,147,483,647, or a cluster index is outside the text.</exception>
     [AddedVersion("1.3.0")]
     [Description("Creates a run of chosen and placed glyphs with the text they stand for.")]
     public PdfGlyphRun(IEnumerable<int> glyphIds, IEnumerable<double> advances, string text, IEnumerable<int> clusters, IEnumerable<double>? offsetsX = null, IEnumerable<double>? offsetsY = null)
@@ -49,9 +49,9 @@ public sealed class PdfGlyphRun
                 throw new ArgumentOutOfRangeException(nameof(glyphIds), GlyphIds[i], "A glyph ID must be from 0 to 65,535.");
             if (Clusters[i] < 0 || Clusters[i] > text.Length)
                 throw new ArgumentOutOfRangeException(nameof(clusters), Clusters[i], "A cluster index must be inside the text.");
-            Guard.Finite(Advances[i], nameof(advances));
-            Guard.Finite(OffsetsX[i], nameof(offsetsX));
-            Guard.Finite(OffsetsY[i], nameof(offsetsY));
+            DrawingNumber.Ensure(Advances[i], nameof(advances));
+            DrawingNumber.Ensure(OffsetsX[i], nameof(offsetsX));
+            DrawingNumber.Ensure(OffsetsY[i], nameof(offsetsY));
         }
         // Every character belongs to a glyph, so the drawn text copies and searches as the run's text (AC-11, D-010).
         if (count > 0 && text.Length == 0) throw new ArgumentException("A run with glyphs needs the text they stand for.", nameof(text));

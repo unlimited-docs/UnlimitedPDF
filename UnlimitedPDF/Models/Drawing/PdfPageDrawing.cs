@@ -64,7 +64,7 @@ public sealed class PdfPageDrawing
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="rule"/> is not a defined value, or a point of
-    /// <paramref name="path"/> is not finite under the transform in force.</exception>
+    /// <paramref name="path"/> is not finite or is past 2,147,483,647 under the transform in force.</exception>
     [AddedVersion("1.3.0")]
     [Description("Clips everything drawn after this call to the inside of a path.")]
     public void Clip(PdfPath path, PdfFillRule rule = PdfFillRule.NonZero)
@@ -99,19 +99,20 @@ public sealed class PdfPageDrawing
     /// <param name="opacity">The opacity from 0 to 1.</param>
     /// <exception cref="ArgumentNullException"><paramref name="font"/>, <paramref name="run"/>, or
     /// <paramref name="color"/> is null.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The font size is not a finite number greater than zero, a
-    /// coordinate is not finite, a colour channel or the opacity is outside 0 to 1, a glyph ID is not in the font, or
-    /// at this font size the run's advances and offsets place a glyph at a position that is not finite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The font size is not a finite number greater than zero, is
+    /// written as 0, or is past 2,147,483,647, a coordinate is not finite or is past 2,147,483,647, a colour channel or the
+    /// opacity is outside 0 to 1, a glyph ID is not in the font, or at this font size the run's advances and offsets
+    /// place a glyph where the written position is not finite or is past 2,147,483,647.</exception>
     /// <exception cref="InvalidOperationException">The surface draws a pattern's cell.</exception>
     [AddedVersion("1.3.0")]
     [Description("Draws a run of chosen and placed glyphs in one colour.")]
     public void DrawGlyphs(PdfFont font, double fontSize, PdfGlyphRun run, double x, double y, PdfColor color, double opacity = 1)
     {
         if (font is null) throw new ArgumentNullException(nameof(font));
-        Guard.Positive(fontSize, nameof(fontSize));
+        DrawingNumber.EnsureSize(fontSize, nameof(fontSize));
         if (run is null) throw new ArgumentNullException(nameof(run));
-        Guard.Finite(x, nameof(x));
-        Guard.Finite(y, nameof(y));
+        DrawingNumber.Ensure(x, nameof(x));
+        DrawingNumber.Ensure(y, nameof(y));
         EnsureColor(color, nameof(color));
         EnsureOpacity(opacity, nameof(opacity));
         int glyphCount = font.Font.GlyphCount;
@@ -123,7 +124,7 @@ public sealed class PdfPageDrawing
         if (IsCell) throw new InvalidOperationException("Glyph runs cannot be drawn in a pattern's cell.");
         if (run.GlyphIds.Count == 0) return;
         var adjustments = GlyphRunSyntax.Adjustments(font, fontSize, run)
-            ?? throw new ArgumentOutOfRangeException(nameof(run), "At this font size, the run's advances and offsets place a glyph where no finite number can.");
+            ?? throw new ArgumentOutOfRangeException(nameof(run), "At this font size, the run's advances and offsets place a glyph past what a PDF reader handles.");
 
         var state = GraphicsStateResource.For(opacity, 1);
         bool flip = Origin == PdfDrawingOrigin.TopLeft;
@@ -147,17 +148,18 @@ public sealed class PdfPageDrawing
     /// <param name="height">The box height, in points.</param>
     /// <param name="opacity">The opacity from 0 to 1; it multiplies with the image's own transparency.</param>
     /// <exception cref="ArgumentNullException"><paramref name="image"/> is null.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A coordinate is not finite, a size is not a finite number
-    /// greater than zero, the box's far corner is not finite, or the opacity is outside 0 to 1.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A coordinate is not finite or is past 2,147,483,647, a size is not a
+    /// finite number greater than zero, is written as 0, or is past 2,147,483,647, the box's far corner is not finite or is
+    /// past 2,147,483,647, or the opacity is outside 0 to 1.</exception>
     [AddedVersion("1.3.0")]
     [Description("Draws an image in a box under the transform and clips in force.")]
     public void DrawImage(PdfImage image, double x, double y, double width, double height, double opacity = 1)
     {
         if (image is null) throw new ArgumentNullException(nameof(image));
-        Guard.Finite(x, nameof(x));
-        Guard.Finite(y, nameof(y));
-        Guard.Positive(width, nameof(width));
-        Guard.Positive(height, nameof(height));
+        DrawingNumber.Ensure(x, nameof(x));
+        DrawingNumber.Ensure(y, nameof(y));
+        DrawingNumber.EnsureSize(width, nameof(width));
+        DrawingNumber.EnsureSize(height, nameof(height));
         EnsureOpacity(opacity, nameof(opacity));
 
         var data = image.Data;
@@ -223,7 +225,7 @@ public sealed class PdfPageDrawing
     /// <exception cref="ArgumentNullException"><paramref name="path"/> or <paramref name="pattern"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="path"/> is empty.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="rule"/> is not a defined value, or the
-    /// pattern placed under the transform in force is not finite.</exception>
+    /// pattern placed under the transform in force is not finite or is past 2,147,483,647.</exception>
     /// <exception cref="InvalidOperationException">The pattern is used inside its own cell, or patterns nest more
     /// than 8 deep.</exception>
     [AddedVersion("1.3.0")]
@@ -346,11 +348,11 @@ public sealed class PdfPageDrawing
     /// <param name="centerX">The x-coordinate of the centre, in points.</param>
     /// <param name="centerY">The y-coordinate of the centre, in points.</param>
     /// <exception cref="ArgumentOutOfRangeException">A value is not finite, or the rotation around the centre moves
-    /// points past what a number holds.</exception>
+    /// points past what a number holds or, with the transform in force, past 2,147,483,647.</exception>
     [AddedVersion("1.3.0")]
     [Description("Rotates later drawing by an angle in degrees around a centre point.")]
     public void Rotate(double degrees, double centerX = 0, double centerY = 0) =>
-        Apply(PdfMatrix.CreateRotation(degrees, centerX, centerY), nameof(degrees));
+        Apply(PdfMatrix.CreateRotation(degrees, centerX, centerY), nameof(degrees), nameof(centerX), nameof(centerY));
 
     /// <summary>
     /// Saves the current transform and clips, for the matching <see cref="Restore"/>.
@@ -370,10 +372,11 @@ public sealed class PdfPageDrawing
     /// </summary>
     /// <param name="scaleX">The horizontal factor.</param>
     /// <param name="scaleY">The vertical factor.</param>
-    /// <exception cref="ArgumentOutOfRangeException">A factor is not finite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A factor is not finite, or with the transform in force the scale
+    /// would be written with no area (a factor written as 0) or past 2,147,483,647.</exception>
     [AddedVersion("1.3.0")]
     [Description("Scales later drawing by a horizontal and a vertical factor.")]
-    public void Scale(double scaleX, double scaleY) => Apply(PdfMatrix.CreateScale(scaleX, scaleY), nameof(scaleX));
+    public void Scale(double scaleX, double scaleY) => Apply(PdfMatrix.CreateScale(scaleX, scaleY), nameof(scaleX), nameof(scaleX), nameof(scaleY));
 
     /// <summary>
     /// Strokes <paramref name="path"/> with a colour.
@@ -409,6 +412,8 @@ public sealed class PdfPageDrawing
     /// Applies <paramref name="matrix"/> to later drawing, before the transform already in force.
     /// </summary>
     /// <param name="matrix">The transform.</param>
+    /// <exception cref="ArgumentOutOfRangeException">With the transform in force, the matrix gives a transform that is
+    /// not finite, is past 2,147,483,647, or would be written with no area (a singular matrix).</exception>
     [AddedVersion("1.3.0")]
     [Description("Applies a matrix to later drawing, before the transform already in force.")]
     public void Transform(PdfMatrix matrix) => Apply(matrix, nameof(matrix));
@@ -418,10 +423,11 @@ public sealed class PdfPageDrawing
     /// </summary>
     /// <param name="x">The horizontal move, in points.</param>
     /// <param name="y">The vertical move, in points.</param>
-    /// <exception cref="ArgumentOutOfRangeException">A value is not finite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A value is not finite, or with the transform in force it moves the
+    /// page past 2,147,483,647.</exception>
     [AddedVersion("1.3.0")]
     [Description("Moves later drawing by a horizontal and a vertical distance in points.")]
-    public void Translate(double x, double y) => Apply(PdfMatrix.CreateTranslation(x, y), nameof(x));
+    public void Translate(double x, double y) => Apply(PdfMatrix.CreateTranslation(x, y), nameof(x), nameof(x), nameof(y));
 
     #endregion
 
@@ -453,26 +459,45 @@ public sealed class PdfPageDrawing
 
     #region Private Methods
 
-    // Puts a transform in force before the current one; the current one is kept when the result is not finite.
-    private void Apply(PdfMatrix matrix, string paramName) => _matrix = Combine(matrix, _matrix, paramName);
+    // Puts a transform in force before the current one; the current one is kept when the result is refused.
+    private void Apply(PdfMatrix matrix, string paramName, string? xName = null, string? yName = null) =>
+        _matrix = Combine(matrix, _matrix, paramName, xName, yName);
 
-    // Combines two transforms, naming the caller's parameter when finite values multiply past what a number holds.
-    private static PdfMatrix Combine(PdfMatrix first, PdfMatrix then, string paramName)
+    // Combines two transforms, naming the caller's parameter when the result would be written badly (D-020): not
+    // finite, past what a PDF reader handles, or with no area, so everything drawn under it would vanish. A cause in
+    // the x axis or the x offset names xName, one in the y axis or the y offset names yName, when they are given.
+    private static PdfMatrix Combine(PdfMatrix first, PdfMatrix then, string paramName, string? xName = null, string? yName = null)
     {
+        PdfMatrix result;
         try
         {
-            return first.Then(then);
+            result = first.Then(then);
         }
         catch (ArgumentOutOfRangeException)
         {
             throw new ArgumentOutOfRangeException(paramName, "Combined with the transform in force, the value gives a transform that is not finite.");
         }
+
+        const string TooLarge = "Combined with the transform in force, the value moves or scales the page past what a PDF reader handles.";
+        if (DrawingNumber.IsTooLarge(result.A) || DrawingNumber.IsTooLarge(result.B)) throw new ArgumentOutOfRangeException(xName ?? paramName, TooLarge);
+        if (DrawingNumber.IsTooLarge(result.C) || DrawingNumber.IsTooLarge(result.D)) throw new ArgumentOutOfRangeException(yName ?? paramName, TooLarge);
+        if (DrawingNumber.IsTooLarge(result.E)) throw new ArgumentOutOfRangeException(xName ?? paramName, TooLarge);
+        if (DrawingNumber.IsTooLarge(result.F)) throw new ArgumentOutOfRangeException(yName ?? paramName, TooLarge);
+        if (DrawingNumber.Collapses(result))
+        {
+            string name = DrawingNumber.Written(result.A) == 0 && DrawingNumber.Written(result.B) == 0 ? xName ?? paramName
+                : DrawingNumber.Written(result.C) == 0 && DrawingNumber.Written(result.D) == 0 ? yName ?? paramName
+                : paramName;
+            throw new ArgumentOutOfRangeException(name, "Combined with the transform in force, the value collapses later drawing: the transform would be written with no area.");
+        }
+
+        return result;
     }
 
     // Returns a corner coordinate made from finite values, naming the caller's parameter when it is not finite.
     private static double Corner(double value, string paramName)
     {
-        Guard.Finite(value, paramName, "The box's position and size give a corner that is not finite.");
+        DrawingNumber.Ensure(value, paramName, "The box's position and size give a corner that is not finite.");
         return value;
     }
 

@@ -170,10 +170,11 @@ public class DrawingGlyphRunTests
     }
 
     [Theory]
-    [InlineData(1e308, 10)]
-    [InlineData(6, 1e-320)]
+    [InlineData(2e9, 1)]
+    [InlineData(6, 0.000001)]
     public void A_run_placed_past_what_a_number_holds_is_refused_at_the_call(double advance, double fontSize)
     {
+        // Each value is one a PDF reader handles, but together they place a glyph past it (D-020, review R-SEC02).
         var (font, g) = Font("a");
         var document = new PdfDocument();
         var drawing = document.AddPage().Drawing;
@@ -182,6 +183,19 @@ public class DrawingGlyphRunTests
         Assert.Equal("run", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.DrawGlyphs(font, fontSize, run, 0, 0, PdfColor.Black)).ParamName);
         // Nothing refused stays in the page, so the document still saves (review R-SEC02).
         Assert.Empty(PdfStructureChecker.Check(PdfPageReader.SaveBytes(document)));
+    }
+
+    [Fact]
+    public void A_run_value_or_size_that_would_be_written_badly_is_refused_at_the_call()
+    {
+        // Values past what a PDF reader handles, and a font size written as 0, are refused where they are passed (D-020).
+        var (font, g) = Font("a");
+        var drawing = new PdfDocument().AddPage().Drawing;
+        var run = new PdfGlyphRun(new[] { g['a'] }, new[] { 6.0 }, "a", new[] { 0 });
+
+        Assert.Equal("advances", Assert.Throws<ArgumentOutOfRangeException>(() => new PdfGlyphRun(new[] { g['a'] }, new[] { 3e9 }, "a", new[] { 0 })).ParamName);
+        Assert.Equal("fontSize", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.DrawGlyphs(font, 1e-7, run, 0, 0, PdfColor.Black)).ParamName);
+        Assert.Equal("x", Assert.Throws<ArgumentOutOfRangeException>(() => drawing.DrawGlyphs(font, 10, run, 3e9, 0, PdfColor.Black)).ParamName);
     }
 
     [Fact]

@@ -24,16 +24,16 @@ public sealed class PdfImagePattern : PdfPattern
     /// <param name="offsetX">How far the tiles are moved across, in points.</param>
     /// <param name="offsetY">How far the tiles are moved along the surface's y-axis, in points.</param>
     /// <exception cref="ArgumentNullException"><paramref name="image"/> is null.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A size is not a finite number greater than zero, or an offset
-    /// is not finite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A size is not a finite number greater than zero, is written as 0,
+    /// or is past 2,147,483,647, or an offset is not finite or is past 2,147,483,647.</exception>
     [AddedVersion("1.3.0")]
     [Description("Creates a picture tiled at a size, starting at an offset.")]
     public PdfImagePattern(PdfImage image, double width, double height, double offsetX = 0, double offsetY = 0)
         : base(width, height)
     {
         Image = image ?? throw new ArgumentNullException(nameof(image));
-        Guard.Finite(offsetX, nameof(offsetX));
-        Guard.Finite(offsetY, nameof(offsetY));
+        DrawingNumber.Ensure(offsetX, nameof(offsetX));
+        DrawingNumber.Ensure(offsetY, nameof(offsetY));
         _offsetX = offsetX;
         _offsetY = offsetY;
     }

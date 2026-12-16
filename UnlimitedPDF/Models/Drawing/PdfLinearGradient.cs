@@ -17,18 +17,18 @@ public sealed class PdfLinearGradient : PdfGradient
     /// <param name="endY">The y-coordinate of the end, in points.</param>
     /// <param name="stops">2 to 10 stops, offsets ascending.</param>
     /// <exception cref="ArgumentNullException"><paramref name="stops"/> is null.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A coordinate is not finite.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A coordinate is not finite or is past 2,147,483,647.</exception>
     /// <exception cref="ArgumentException">There are fewer than 2 or more than 10 stops, a stop is null, the
-    /// offsets descend, or the start and end are the same point.</exception>
+    /// offsets descend, two offsets differ by less than a millionth, or the start and end are the same point.</exception>
     [AddedVersion("1.3.0")]
     [Description("Creates a linear gradient from a start point to an end point.")]
     public PdfLinearGradient(double startX, double startY, double endX, double endY, IEnumerable<PdfGradientStop> stops)
         : base(stops)
     {
-        Guard.Finite(startX, nameof(startX));
-        Guard.Finite(startY, nameof(startY));
-        Guard.Finite(endX, nameof(endX));
-        Guard.Finite(endY, nameof(endY));
+        DrawingNumber.Ensure(startX, nameof(startX));
+        DrawingNumber.Ensure(startY, nameof(startY));
+        DrawingNumber.Ensure(endX, nameof(endX));
+        DrawingNumber.Ensure(endY, nameof(endY));
         if (startX == endX && startY == endY) throw new ArgumentException("The start and end must be different points.", nameof(endX));
 
         StartX = startX;

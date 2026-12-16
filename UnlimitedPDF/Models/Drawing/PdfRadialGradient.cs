@@ -25,21 +25,23 @@ public sealed class PdfRadialGradient : PdfGradient
     /// <param name="endRadius">The end circle's radius, in points, at least 0.</param>
     /// <param name="stops">2 to 10 stops, offsets ascending.</param>
     /// <exception cref="ArgumentNullException"><paramref name="stops"/> is null.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">A coordinate is not finite, or a radius is negative or not
+    /// <exception cref="ArgumentOutOfRangeException">A coordinate or radius is past 2,147,483,647, a coordinate is not finite, or a radius is negative or not
     /// finite.</exception>
     /// <exception cref="ArgumentException">There are fewer than 2 or more than 10 stops, a stop is null, the
-    /// offsets descend, or both radii are 0.</exception>
+    /// offsets descend, two offsets differ by less than a millionth, or both radii are 0.</exception>
     [AddedVersion("1.3.0")]
     [Description("Creates a radial gradient from a start circle to an end circle.")]
     public PdfRadialGradient(double startX, double startY, double startRadius, double endX, double endY, double endRadius, IEnumerable<PdfGradientStop> stops)
         : base(stops)
     {
-        Guard.Finite(startX, nameof(startX));
-        Guard.Finite(startY, nameof(startY));
-        Guard.Finite(endX, nameof(endX));
-        Guard.Finite(endY, nameof(endY));
+        DrawingNumber.Ensure(startX, nameof(startX));
+        DrawingNumber.Ensure(startY, nameof(startY));
+        DrawingNumber.Ensure(endX, nameof(endX));
+        DrawingNumber.Ensure(endY, nameof(endY));
         Guard.NonNegative(startRadius, nameof(startRadius), RadiusMessage);
         Guard.NonNegative(endRadius, nameof(endRadius), RadiusMessage);
+        DrawingNumber.Ensure(startRadius, nameof(startRadius));
+        DrawingNumber.Ensure(endRadius, nameof(endRadius));
         if (startRadius == 0 && endRadius == 0) throw new ArgumentException("At least one radius must be greater than zero.", nameof(endRadius));
 
         StartX = startX;
