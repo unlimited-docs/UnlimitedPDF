@@ -172,6 +172,17 @@ public class PageTitleTests
         }
     }
 
+    [Fact]
+    public void Llms_txt_labels_the_drawing_api_with_the_version_that_brings_it()
+    {
+        // D-029: the site and readme reach readers before 1.3.0 is on NuGet, so the drawing API says which version has it.
+        var lines = DemosFile("wwwroot/llms.txt").Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        string drawing = Assert.Single(lines, l => l.StartsWith("- Drawing, from 1.3.0", StringComparison.Ordinal));
+
+        foreach (string term in new[] { "`PdfDocument.AddPage(width, height)`", "`PdfPage.Drawing`", "`PdfPage.GetDrawing(PdfDrawingOrigin.TopLeft)`", "glyph runs" })
+            Assert.Contains(term, drawing, StringComparison.Ordinal);
+    }
+
     #endregion
 
     #region Private Methods

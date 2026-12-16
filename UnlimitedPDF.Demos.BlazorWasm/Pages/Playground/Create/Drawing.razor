@@ -4,6 +4,10 @@
 
 <SamplePage @ref="_page" Demo="SampleCatalog.Drawing" Build="BuildAsync" OnReset="Reset">
     <Inputs>
+        @if (_fontMissing)
+        {
+            <p class="field-hint" role="status">The included font couldn't be loaded, so the word drawn as a glyph run is left out. Reload the page to try again.</p>
+        }
         <CollapsibleSection Title="Page">
             <div class="field-row">
                 <div class="field">
@@ -50,6 +54,7 @@
     // Noto Sans, one of the fonts the site includes, downloaded once: the glyph run uses its glyph ids.
     private static Task<IReadOnlyDictionary<FontScript, UploadedFont>>? _fonts;
 
+    private bool _fontMissing;
     private DrawingInput _input = new();
     private SamplePage? _page;
 
@@ -58,7 +63,15 @@
         var picture = await ImageStore.GetAsync("dock.jpg");
         _fonts ??= BundledFonts.LoadAsync(Http, [FontScript.Latin]);
         var fonts = await _fonts;
-        return DrawingSample.Build(_input, picture, fonts.TryGetValue(FontScript.Latin, out var latin) ? latin.Font : null);
+        var font = fonts.TryGetValue(FontScript.Latin, out var latin) ? latin.Font : null;
+
+        // Say so when the font failed to download, rather than leaving the word out silently (D-027).
+        if (_fontMissing != (font is null))
+        {
+            _fontMissing = font is null;
+            StateHasChanged();
+        }
+        return DrawingSample.Build(_input, picture, font);
     }
 
     private void Reset() => _input = new();

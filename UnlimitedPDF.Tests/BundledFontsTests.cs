@@ -145,8 +145,13 @@ public class BundledFontsTests
         Assert.Contains("foreach (var (script, font) in _bundled) _slots.TryAdd(script, font);", page, StringComparison.Ordinal);
         Assert.Contains("Loading the included fonts...", page, StringComparison.Ordinal);
 
-        // The Drawing demo loads only Noto Sans, for its glyph run.
-        Assert.Contains("BundledFonts.LoadAsync(Http, [FontScript.Latin])", DemosFile("Pages/Playground/Create/Drawing.razor"), StringComparison.Ordinal);
+        // The Drawing demo loads only Noto Sans, for its glyph run, and says so when it fails rather than leaving the
+        // word out silently (D-027).
+        string drawing = DemosFile("Pages/Playground/Create/Drawing.razor");
+        Assert.Contains("BundledFonts.LoadAsync(Http, [FontScript.Latin])", drawing, StringComparison.Ordinal);
+        Assert.Contains("@if (_fontMissing)", drawing, StringComparison.Ordinal);
+        Assert.Contains("<p class=\"field-hint\" role=\"status\">The included font couldn't be loaded, so the word drawn as a glyph run is left out. Reload the page to try again.</p>", drawing, StringComparison.Ordinal);
+        Assert.Contains("_fontMissing = font is null;", drawing, StringComparison.Ordinal);
 
         // Right-to-left documents waits for them too; HTML to PDF loads only the right-to-left fonts, and only for HTML
         // that has their letters.

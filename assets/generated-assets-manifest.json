@@ -361,7 +361,7 @@
     },
     {
       "path": "originals/readme/drawing.png",
-      "purpose": "Readme screenshot for \"Drawing (drawing.pdf)\": the PDF the docs/guides/drawing.md and nuget/README.md example writes, rendered by Windows.Data.Pdf",
+      "purpose": "Readme screenshot for \"Drawing (drawing.pdf)\": the PDF the docs/guides/drawing.md and nuget/README.md example writes, rendered by the operating system's built-in PDF renderer",
       "width": 832,
       "height": 659,
       "bytes": 41115,
@@ -461,7 +461,7 @@
     },
     {
       "path": "originals/gallery/right-to-left.png",
-      "purpose": "Right-to-left documents (Arabic) card picture: first page of the PDF the demo generates with its default input, rendered by the Windows built-in PDF renderer (Windows.Data.Pdf) at the gallery originals' size",
+      "purpose": "Right-to-left documents (Arabic) card picture: first page of the PDF the demo generates with its default input, rendered by the operating system's built-in PDF renderer at the gallery originals' size",
       "width": 1479,
       "height": 2092,
       "bytes": 82594,
@@ -481,7 +481,7 @@
     },
     {
       "path": "originals/gallery/drawing.png",
-      "purpose": "Drawing card picture: first page of the PDF the demo generates with its default input, rendered by Windows.Data.Pdf",
+      "purpose": "Drawing card picture: first page of the PDF the demo generates with its default input, rendered by the operating system's built-in PDF renderer",
       "width": 1479,
       "height": 1143,
       "bytes": 120544,
