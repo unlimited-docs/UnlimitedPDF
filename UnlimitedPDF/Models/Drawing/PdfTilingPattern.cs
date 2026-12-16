@@ -21,7 +21,10 @@ public sealed class PdfTilingPattern : PdfPattern
     /// <param name="width">The cell width and horizontal spacing, in points.</param>
     /// <param name="height">The cell height and vertical spacing, in points.</param>
     /// <param name="drawCell">Draws the cell on a surface whose origin is the cell's bottom-left corner; drawing
-    /// outside the cell is cut off.</param>
+    /// outside the cell is cut off. It must not fill with this pattern, on any thread: that is refused with
+    /// <see cref="InvalidOperationException"/> when the pattern is first used, also inside tasks or threads the
+    /// callback starts, but not when the callback turns off execution-context flow (for example with
+    /// <c>ExecutionContext.SuppressFlow</c>), where the cell would be drawn again without end.</param>
     /// <exception cref="ArgumentNullException"><paramref name="drawCell"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A size is not a finite number greater than zero, is written as 0,
     /// or is past 2,147,483,647.</exception>
