@@ -152,6 +152,16 @@ public class BundledFontsTests
         Assert.Contains("role=\"status\">The included font couldn't be loaded, so the word drawn as a glyph run is left out. Reload the page to try again.</p>", drawing, StringComparison.Ordinal);
         Assert.Contains("_fontMissing = font is null;", drawing, StringComparison.Ordinal);
 
+        // It fetches only the site's own picture and font, through site-relative paths, and uploads nothing (AC-28, D-027).
+        Assert.Equal(1, CountOf(drawing, "ImageStore.GetAsync(\"dock.jpg\")"));
+        Assert.Equal(1, CountOf(drawing, "BundledFonts.LoadAsync(Http, [FontScript.Latin])"));
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(drawing, @"\bHttp\b").Count); // the injection and the font loader
+        foreach (var request in new[] { "PostAsync", "PutAsync", "SendAsync", "GetByteArrayAsync", "GetStreamAsync", "GetStringAsync", "fetch(", "InputFile" })
+            Assert.DoesNotContain(request, drawing, StringComparison.Ordinal);
+        Assert.Contains("_http.GetByteArrayAsync($\"images/{fileName}\")", DemosFile("Services/SampleImageStore.cs"), StringComparison.Ordinal);
+        Assert.Contains("http.GetByteArrayAsync(\"fonts/\" + fileName)", DemosFile("Services/BundledFonts.cs"), StringComparison.Ordinal);
+        Assert.Contains("new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) }", DemosFile("Program.cs"), StringComparison.Ordinal);
+
         // Right-to-left documents waits for them too; HTML to PDF loads only the right-to-left fonts, and only for HTML
         // that has their letters.
         string rightToLeft = DemosFile("Pages/Playground/Languages/RightToLeftDocuments.razor");
@@ -216,6 +226,13 @@ public class BundledFontsTests
     #endregion
 
     #region Private Methods
+
+    private static int CountOf(string text, string value)
+    {
+        int count = 0;
+        for (int at = text.IndexOf(value, StringComparison.Ordinal); at >= 0; at = text.IndexOf(value, at + value.Length, StringComparison.Ordinal)) count++;
+        return count;
+    }
 
     private static string DemosFile(string relative) => File.ReadAllText(RepositoryFile("UnlimitedPDF.Demos.BlazorWasm/" + relative));
 

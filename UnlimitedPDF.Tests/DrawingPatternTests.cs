@@ -79,6 +79,28 @@ public class DrawingPatternTests
     }
 
     [Fact]
+    public void A_cell_refuses_glyph_runs_and_writes_no_text()
+    {
+        var builder = new TestFontBuilder();
+        builder.MapCharacters("a");
+        var font = PdfFont.FromBytes(builder.Build());
+        var run = new PdfGlyphRun(new[] { font.Font.CharacterMap.GlyphFor('a') }, new[] { 6.0 }, "a", new[] { 0 });
+        InvalidOperationException? refused = null;
+
+        // The cell draws the rest; only the glyph run is refused (AC-08, D-026).
+        var (file, _) = Draw(d => d.Fill(Square(), new PdfTilingPattern(10, 10, cell =>
+        {
+            cell.Fill(new PdfPath().AddRectangle(0, 0, 5, 5), PdfColor.Black);
+            refused = Assert.Throws<InvalidOperationException>(() => cell.DrawGlyphs(font, 10, run, 1, 1, PdfColor.Black));
+        })));
+
+        Assert.Equal("Glyph runs cannot be drawn in a pattern's cell.", refused!.Message);
+        Assert.Contains("0 0 m\n5 0 l\n5 5 l\n0 5 l\nh\nf", file, StringComparison.Ordinal);
+        Assert.DoesNotContain("BT", file, StringComparison.Ordinal);
+        Assert.DoesNotContain("/FontFile", file, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Patterns_used_inside_each_other_are_refused()
     {
         PdfTilingPattern? second = null;
