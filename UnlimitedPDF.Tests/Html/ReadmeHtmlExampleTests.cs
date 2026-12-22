@@ -36,6 +36,10 @@ public sealed class ReadmeHtmlExampleTests : IDisposable
         PdfOperations.ConvertHtml(invoice, At("invoice.pdf"));
         foreach (var warning in invoice.Warnings) output.WriteLine(warning); // what was skipped, if anything
 
+        // On landscape pages (from 1.3.0).
+        var landscape = new PdfHtmlConvertOptions { PageOrientation = PdfPageOrientation.Landscape };
+        PdfOperations.ConvertHtml(invoice, At("invoice-landscape.pdf"), landscape);
+
         var document = new PdfDocument { MarginTop = 36, MarginBottom = 36, MarginLeft = 36, MarginRight = 36 };
         document.Footer.Height = 20;
         document.Footer.AddText("Page {page} of {pages}", 0, 0);
@@ -52,6 +56,7 @@ public sealed class ReadmeHtmlExampleTests : IDisposable
         Assert.Equal(string.Empty, output.ToString());
         PdfStructureChecker.AssertValid(File.ReadAllBytes(At("invoice.pdf")));
         PdfStructureChecker.AssertValid(File.ReadAllBytes(At("report.pdf")));
+        Assert.Equal("[0 0 841.89 595.28]", PdfPageReader.Read(File.ReadAllBytes(At("invoice-landscape.pdf"))).Single().MediaBox);
         Assert.Contains("/Outlines", Encoding.ASCII.GetString(File.ReadAllBytes(At("report.pdf"))));
         Assert.Single(banner.Model.Images);
     }
@@ -64,6 +69,7 @@ public sealed class ReadmeHtmlExampleTests : IDisposable
 
         Assert.Equal(RepositoryDocs.WithoutLinkTargets(RepositoryDocs.SectionBody(nuget, "## HTML to PDF")), RepositoryDocs.WithoutLinkTargets(guide));
         Assert.Contains("PdfOperations.ConvertHtml(invoice, \"invoice.pdf\");", guide, StringComparison.Ordinal);
+        Assert.Contains("new PdfHtmlConvertOptions { PageOrientation = PdfPageOrientation.Landscape };", guide, StringComparison.Ordinal);
         Assert.Contains("never uses the network", guide, StringComparison.Ordinal);
         Assert.Contains("not as a browser shows it", guide, StringComparison.Ordinal);
 

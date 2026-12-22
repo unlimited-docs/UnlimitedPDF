@@ -136,3 +136,27 @@ Console.WriteLine("End: Unlimited PDF");
 ```
 
 ![The invoice PDF: seller and buyer details, an items table, totals, and terms](https://raw.githubusercontent.com/unlimited-docs/UnlimitedPDF/main/assets/derived/readme/invoice.jpg)
+
+## Portrait and landscape
+
+Available from UnlimitedPDF 1.3.0.
+
+```cs
+using UnlimitedPDF;
+
+var document = new PdfDocument(PdfPageSize.A4, PdfPageOrientation.Landscape);
+document.AddPage().AddText("This page is landscape.", 50, 540, 18);
+
+// Pages added after a change take the new orientation; earlier pages keep theirs.
+document.PageOrientation = PdfPageOrientation.Portrait;
+document.AddPage().AddText("This page is portrait.", 50, 780, 18);
+
+document.Save("landscape-and-portrait.pdf");
+```
+
+- Landscape puts the page's long side across, and Portrait puts it up and down, for every `PdfPageSize`. An A4 landscape page is 842 points wide and 595 high, so text near its top has a `y` of about 540, not 780.
+- Each page keeps the orientation in effect when it is added, as it keeps its size. The pages a table or the body flow continues onto have the orientation of the page they started on, and headers, footers, margins, and page breaks use each page's own width and height.
+- Until you choose, every size is portrait except Ledger, which is wide.
+- `AddPage(width, height)` uses the size you give and never turns it, and pages added from an existing PDF keep theirs.
+- `PdfPageSize.A4.ToDimensions(PdfPageOrientation.Landscape)` returns the width and height in points.
+- For HTML, set `PdfHtmlConvertOptions.PageOrientation`; see [HTML to PDF](html-to-pdf.md).
