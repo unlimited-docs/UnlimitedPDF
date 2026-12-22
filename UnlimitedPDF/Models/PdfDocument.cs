@@ -466,7 +466,7 @@ public class PdfDocument
             string cause;
             if (query.Settings != settings)
             {
-                cause = "the page layout settings (a margin, band height, body margin, or page settings) changed";
+                cause = "the page layout settings (the page size, orientation, a margin, band height, body margin, or page settings) changed";
             }
             else
             {
@@ -1247,6 +1247,7 @@ public class PdfDocument
     private string SettingsSignature() => string.Join(
         ";",
         PageSize.ToString(),
+        PageOrientation.ToString(),
         PdfNumber.Format(MarginTop),
         PdfNumber.Format(MarginBottom),
         PdfNumber.Format(MarginLeft),
