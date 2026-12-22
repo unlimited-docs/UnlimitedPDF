@@ -279,10 +279,10 @@ public sealed class PdfBodyFlow
 
     /// <summary>
     /// Gets the height, in points, from where the next item would land to the bottom of that page's body. The value
-    /// stays exact at save: if anything it depends on later changes the layout (a flow item's height, a table's rows,
-    /// a block's items, a band height, a body margin, a side margin, page settings, or, for a read before the first page
-    /// or before the first item after imported pages, the page size or orientation), saving fails before anything is
-    /// written.
+    /// stays exact at save: if a later change to a flow item's height, a table's rows, a block's items, a band height, a
+    /// body or side margin, or page settings makes it wrong, saving fails before anything is written. So does a change to
+    /// the page size or orientation after a read taken before the first page, or after imported pages and before the
+    /// first item that follows them.
     /// A read lays out the content added so far, so it throws the same layout error saving would, for example for an
     /// item taller than the body.
     /// </summary>
