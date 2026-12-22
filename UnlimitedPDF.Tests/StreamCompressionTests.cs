@@ -479,6 +479,7 @@ public class StreamCompressionTests
         GoldenDocuments.Invoice,
         GoldenDocuments.Merge,
         GoldenDocuments.MiddleTable,
+        GoldenDocuments.OrientationMixed,
         GoldenDocuments.PageLimit,
         GoldenDocuments.PaginatedTable,
         GoldenDocuments.TextPages

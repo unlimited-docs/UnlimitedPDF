@@ -76,6 +76,24 @@ public class GoldenOutputTests
         Assert.DoesNotContain("/FontFile", objects, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void The_orientation_document_has_the_intended_pages_and_is_the_same_in_every_culture()
+    {
+        // AC-16: the golden file is checked for what it should show, not only for not changing.
+        byte[] golden = File.ReadAllBytes(GoldenFiles.PathFor(GoldenDocuments.OrientationMixed));
+        const string portrait = "[0 0 595.28 841.89]", landscape = "[0 0 841.89 595.28]";
+        var pages = PdfPageReader.Read(golden);
+        Assert.Equal(new[] { portrait, landscape, landscape, "[0 0 360 504]", portrait }, pages.Select(page => page.MediaBox));
+        Assert.All(pages, page => Assert.True(page.Shows("Site report")));
+        Assert.True(pages[2].Shows("No."), "the header row repeats on the continuation page");
+        Assert.True(pages[2].Shows("Site 40"));
+
+        using var culture = new CultureScope("de-DE");
+        var document = GoldenDocuments.BuildOrientationMixed();
+        document.CompressStreams = false;
+        Assert.Equal(golden, PdfPageReader.SaveBytes(document));
+    }
+
     #endregion
 
     #region Private Methods
@@ -104,6 +122,7 @@ public class GoldenOutputTests
         GoldenDocuments.Invoice,
         GoldenDocuments.Merge,
         GoldenDocuments.MiddleTable,
+        GoldenDocuments.OrientationMixed,
         GoldenDocuments.PageLimit,
         GoldenDocuments.PaginatedTable,
         GoldenDocuments.TextPages

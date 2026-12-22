@@ -50,6 +50,22 @@ public class VisualCheckTests
         }
     }
 
+    [Fact]
+    public void Orientation_visual_check_document_is_valid_and_written_on_request()
+    {
+        var pdf = PdfPageReader.SaveBytes(VisualCheckDocument.BuildOrientation());
+
+        const string portrait = "[0 0 595.28 841.89]", landscape = "[0 0 841.89 595.28]";
+        Assert.Equal(new[] { portrait, landscape, landscape, portrait }, PdfPageReader.Read(pdf).Select(page => page.MediaBox));
+
+        var directory = Environment.GetEnvironmentVariable(VisualCheckDocument.OutputVariable);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllBytes(Path.Combine(directory, "visual-check-orientation.pdf"), pdf);
+        }
+    }
+
     #endregion
 
     #endregion

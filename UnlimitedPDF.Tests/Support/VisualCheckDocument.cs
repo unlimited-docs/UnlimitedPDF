@@ -104,6 +104,54 @@ internal static class VisualCheckDocument
         return document;
     }
 
+    /// <summary>
+    /// Builds the page orientation check (WR-045): a portrait page, two landscape pages joined by one table, and a
+    /// portrait page. Every page says what to look for, so each viewer and printer check is a yes or a no.
+    /// </summary>
+    /// <returns>The document, not yet saved.</returns>
+    public static PdfDocument BuildOrientation()
+    {
+        const double margin = 40;
+        var document = new PdfDocument { MarginTop = margin, MarginBottom = margin, MarginLeft = margin, MarginRight = margin };
+        document.Header.Height = 24;
+        document.Header.AddText("Visual check 6: portrait and landscape pages", 0, 4, 11);
+        document.Header.AddText("Right edge", 0, 5, 9, PdfTextAlignment.Right);
+        document.Footer.Height = 20;
+        document.Footer.AddText("Page {page} of {pages}", 0, 6, 9, PdfTextAlignment.Center);
+
+        Sheet("1. This page is taller than it is wide.", 841.89);
+
+        document.PageOrientation = PdfPageOrientation.Landscape;
+        var landscape = Sheet("2. This page is wider than it is tall, and its text is upright. The table goes on to page 3.", 595.28);
+        var table = landscape.AddTable(margin, 420, 841.89 - 2 * margin);
+        table.SetColumnWidths(100, 461.89, 200);
+        table.HeaderRowCount = 1;
+        table.RepeatHeaderRows = true;
+        var header = table.AddRow();
+        header.GetCell(0).Text = "No.";
+        header.GetCell(1).Text = "The table reaches both side margins";
+        header.GetCell(2).Text = "Page 3 repeats this row";
+        foreach (var cell in header.Cells) cell.BackgroundColor = PdfColor.LightGray;
+        for (int r = 1; r <= 30; r++)
+        {
+            var row = table.AddRow();
+            row.GetCell(0).Text = r.ToString(CultureInfo.InvariantCulture);
+            row.GetCell(1).Text = "Row " + r.ToString(CultureInfo.InvariantCulture) + " of 30";
+        }
+
+        document.PageOrientation = PdfPageOrientation.Portrait;
+        Sheet("4. This page is taller than it is wide again.", 841.89);
+        return document;
+
+        PdfPage Sheet(string caption, double height)
+        {
+            var page = document.AddPage();
+            page.AddText(caption, margin, height - 100, 12);
+            page.AddText("The header is at the top, the page number is at the bottom, and nothing is cut off or sideways.", margin, height - 120, 10);
+            page.AddText("Printed: the whole page is on the paper, turned to fit it.", margin, height - 136, 10);
+            return page;
+        }
+    }
 
     #endregion
 

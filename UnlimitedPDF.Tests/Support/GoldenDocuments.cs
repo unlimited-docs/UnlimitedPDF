@@ -5,7 +5,8 @@ namespace UnlimitedPDF.Tests.Support;
 /// <summary>
 /// Builds the golden documents. Documents without images or the page layout API must stay byte-identical across those
 /// features (AC-14 of the image story, AC-18 of the page layout story); the header-footer, flow-keep, and page-limit
-/// documents pin the page layout API's own output (WR-030 to WR-033). Each builder uses fixed content.
+/// documents pin the page layout API's own output (WR-030 to WR-033), and the orientation document pins portrait,
+/// landscape, and exact-size pages in one file (WR-045). Each builder uses fixed content.
 /// </summary>
 internal static class GoldenDocuments
 {
@@ -22,6 +23,7 @@ internal static class GoldenDocuments
     public const string Invoice = "invoice";
     public const string Merge = "merge";
     public const string MiddleTable = "middle-table";
+    public const string OrientationMixed = "orientation-mixed";
     public const string PageLimit = "page-limit";
     public const string PaginatedTable = "paginated-table";
     public const string TextPages = "text-pages";
@@ -48,6 +50,7 @@ internal static class GoldenDocuments
             HeaderFooter => BuildHeaderFooter(),
             Invoice => BuildInvoice(),
             MiddleTable => BuildMiddleTable(),
+            OrientationMixed => BuildOrientationMixed(),
             PageLimit => BuildPageLimit(),
             PaginatedTable => BuildPaginatedTable(),
             TextPages => BuildTextPages(),
@@ -64,6 +67,51 @@ internal static class GoldenDocuments
         using var stream = new MemoryStream();
         document.Save(stream);
         return stream.ToArray();
+    }
+
+    #endregion
+
+    #region Internal Methods
+
+    /// <summary>
+    /// Builds a portrait page, a landscape page whose table continues onto more pages, a page of an exact size, and a
+    /// portrait page again, with a header and footer on each (WR-045).
+    /// </summary>
+    /// <returns>The document, not yet saved.</returns>
+    internal static PdfDocument BuildOrientationMixed()
+    {
+        var document = new PdfDocument { MarginTop = 24, MarginBottom = 24, MarginLeft = 40, MarginRight = 40 };
+        document.Header.Height = 30;
+        document.Header.AddText("Site report", 0, 6, 14);
+        document.Header.AddText("Right edge", 0, 8, 9, PdfTextAlignment.Right);
+        document.Footer.Height = 24;
+        document.Footer.AddText("Page {page} of {pages}", 0, 8, 9, PdfTextAlignment.Center);
+
+        document.AddPage().AddText("Portrait", 40, 740);
+
+        document.PageOrientation = PdfPageOrientation.Landscape;
+        var table = document.AddPage().AddTable(40, 500, 760);
+        table.SetColumnWidths(80, 480, 200);
+        table.HeaderRowCount = 1;
+        table.RepeatHeaderRows = true;
+        var header = table.AddRow();
+        header.GetCell(0).Text = "No.";
+        header.GetCell(1).Text = "Site";
+        header.GetCell(2).Text = "Status";
+        foreach (var cell in header.Cells) cell.BackgroundColor = PdfColor.LightGray;
+        for (int r = 1; r <= 40; r++)
+        {
+            var row = table.AddRow();
+            row.GetCell(0).Text = r.ToString(CultureInfo.InvariantCulture);
+            row.GetCell(1).Text = "Site " + r.ToString(CultureInfo.InvariantCulture);
+            row.GetCell(2).Text = r % 2 == 0 ? "Open" : "Closed";
+        }
+
+        document.AddPage(360, 504).AddText("Exact size", 40, 400);
+
+        document.PageOrientation = PdfPageOrientation.Portrait;
+        document.AddPage().AddText("Portrait again", 40, 740);
+        return document;
     }
 
     #endregion
