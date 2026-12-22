@@ -199,6 +199,74 @@ public class PageOrientationTests
         });
     }
 
+    [Theory]
+    [InlineData(PdfPageOrientation.Portrait, PdfPageOrientation.Landscape, A4Portrait, A4Landscape)]
+    [InlineData(PdfPageOrientation.Landscape, PdfPageOrientation.Portrait, A4Landscape, A4Portrait)]
+    public void One_page_can_have_its_own_orientation_and_the_document_keeps_its_own(
+        PdfPageOrientation documentOrientation, PdfPageOrientation pageOrientation, string documentBox, string pageBox)
+    {
+        // TS-46.
+        var document = Banded(new PdfDocument(PdfPageSize.A4, documentOrientation));
+        document.AddPage();
+        document.AddPage(pageOrientation).AddText("turned", 50, 300);
+        Assert.Equal(documentOrientation, document.PageOrientation);
+        document.AddPage();
+
+        var changedAndBack = Banded(new PdfDocument(PdfPageSize.A4, documentOrientation));
+        changedAndBack.AddPage();
+        changedAndBack.PageOrientation = pageOrientation;
+        changedAndBack.AddPage().AddText("turned", 50, 300);
+        changedAndBack.PageOrientation = documentOrientation;
+        changedAndBack.AddPage();
+
+        Assert.Equal(new[] { documentBox, pageBox, documentBox }, Boxes(document));
+        Assert.Equal(PdfPageReader.SaveBytes(changedAndBack), PdfPageReader.SaveBytes(document));
+    }
+
+    [Fact]
+    public void Tables_and_flow_continue_in_the_orientation_of_the_page_they_started_on()
+    {
+        // TS-47: a table page, then a flow page, each with its own orientation, then a page of the document's.
+        var document = Banded(new PdfDocument());
+        var table = document.AddPage(PdfPageOrientation.Landscape).AddTable(50, 500, 400);
+        table.AddColumn();
+        for (int i = 0; i < 60; i++) table.AddRow().GetCell(0).Text = "row " + i.ToString(CultureInfo.InvariantCulture);
+        document.AddPage(PdfPageOrientation.Landscape);
+        Assert.Equal(595.28 - 100, document.Body.RemainingHeight, 6);
+        for (int i = 0; i < 60; i++) document.Body.AddText("line " + i.ToString(CultureInfo.InvariantCulture));
+        document.AddPage();
+
+        var pages = PdfPageReader.Save(document);
+
+        var turned = pages.Take(pages.Count - 1).ToList();
+        Assert.True(turned.Count(page => page.Content.Contains("(row ", StringComparison.Ordinal)) > 1, "the table continues");
+        Assert.True(turned.Count(page => page.Content.Contains("(line ", StringComparison.Ordinal)) > 1, "the flow continues");
+        Assert.All(turned, page =>
+        {
+            Assert.Equal(A4Landscape, page.MediaBox);
+            AssertBandsInside(page, 595.28);
+        });
+        Assert.Equal(A4Portrait, pages[^1].MediaBox);
+        AssertBandsInside(pages[^1], 841.89);
+    }
+
+    [Fact]
+    public void A_pages_own_orientation_turns_the_current_size_and_leaves_an_unset_document_unset()
+    {
+        // TS-48: Ledger is wide until an orientation is chosen for the document.
+        var document = new PdfDocument(PdfPageSize.Ledger);
+        document.AddPage();
+        document.AddPage(PdfPageOrientation.Portrait);
+        document.AddPage();
+        document.PageSize = PdfPageSize.A5;
+        document.AddPage(PdfPageOrientation.Landscape);
+        document.AddPage();
+
+        Assert.Equal(
+            new[] { "[0 0 1224 792]", "[0 0 792 1224]", "[0 0 1224 792]", "[0 0 595.28 419.53]", "[0 0 419.53 595.28]" },
+            Boxes(document));
+    }
+
     [Fact]
     public void An_undefined_orientation_is_refused_by_name_and_changes_nothing()
     {
@@ -211,6 +279,9 @@ public class PageOrientationTests
         Assert.Equal("value", Assert.Throws<ArgumentOutOfRangeException>(() => document.PageOrientation = Undefined).ParamName);
         Assert.Equal(PdfPageOrientation.Landscape, document.PageOrientation);
         document.AddPage();
+
+        // TS-49.
+        Assert.Equal("pageOrientation", Assert.Throws<ArgumentOutOfRangeException>(() => document.AddPage(Undefined)).ParamName);
         Assert.Equal(new[] { A4Landscape }, Boxes(document));
     }
 

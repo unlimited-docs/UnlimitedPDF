@@ -28,9 +28,8 @@ public sealed class ReadmeOrientationExampleTests : IDisposable
         var document = new PdfDocument(PdfPageSize.A4, PdfPageOrientation.Landscape);
         document.AddPage().AddText("This page is landscape.", 50, 540, 18);
 
-        // Pages added after a change take the new orientation; earlier pages keep theirs.
-        document.PageOrientation = PdfPageOrientation.Portrait;
-        document.AddPage().AddText("This page is portrait.", 50, 780, 18);
+        // One page can have its own orientation; the document stays landscape.
+        document.AddPage(PdfPageOrientation.Portrait).AddText("This page is portrait.", 50, 780, 18);
 
         document.Save(At("landscape-and-portrait.pdf"));
 

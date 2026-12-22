@@ -124,6 +124,7 @@ class UnlimitedPDF.PdfDocument
   public System.Void Save(System.String path)
   public UnlimitedPDF.PdfPage AddPage()
   public UnlimitedPDF.PdfPage AddPage(System.Double width, System.Double height)
+  public UnlimitedPDF.PdfPage AddPage(UnlimitedPDF.PdfPageOrientation pageOrientation)
   public UnlimitedPDF.PdfPageSettings AddPageSettings(System.Int32 pageNumber)
   public UnlimitedPDF.PdfPageSettings AddPageSettings(UnlimitedPDF.PdfPageTarget target)
 enum UnlimitedPDF.PdfDrawingOrigin : Int32, System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable

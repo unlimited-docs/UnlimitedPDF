@@ -101,6 +101,20 @@ public class PdfDocument
     public PdfPage AddPage() => AddPage(CurrentPageDimensions);
 
     /// <summary>
+    /// Adds a new page of the document's <see cref="PageSize"/> with its own orientation, and returns a page object for
+    /// adding content. <see cref="PageOrientation"/> is not changed, so later pages follow the document again; pages a
+    /// table or the body flow continues onto from this one keep its orientation (WR-045). When the body flow is used,
+    /// the page also acts as a page break.
+    /// </summary>
+    /// <param name="pageOrientation">This page's orientation.</param>
+    /// <returns>A <see cref="PdfPage"/> object to which content can be added.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="pageOrientation"/> is not a defined
+    /// value.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Adds a new page with its own orientation and returns a page object for adding content.")]
+    public PdfPage AddPage(PdfPageOrientation pageOrientation) => AddPage(PageDimensions.From(PageSize, pageOrientation));
+
+    /// <summary>
     /// Adds a new page of an exact size, whatever <see cref="PageSize"/> is, and returns a page object for adding
     /// content. The page is an ordinary page: header and footer bands, margins, body flow, and page settings apply at
     /// its own size, and pages a table or the flow continues onto from it keep that size (WR-044). When the body flow is
@@ -1721,7 +1735,8 @@ public class PdfDocument
 
     /// <summary>
     /// Gets or sets the orientation of pages added from now on (WR-045). It turns <see cref="PageSize"/> only: a page
-    /// added with an exact width and height is used as given, and pages already added keep theirs. Until it is set,
+    /// added with an exact width and height is used as given, and pages already added keep theirs. One page can have
+    /// its own orientation through <see cref="AddPage(PdfPageOrientation)"/>. Until it is set,
     /// each size keeps its own shape, and this returns that shape: <see cref="PdfPageOrientation.Landscape"/> for
     /// <see cref="PdfPageSize.Ledger"/>, <see cref="PdfPageOrientation.Portrait"/> for every other size.
     /// </summary>

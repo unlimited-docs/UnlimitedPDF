@@ -191,15 +191,15 @@ using UnlimitedPDF;
 var document = new PdfDocument(PdfPageSize.A4, PdfPageOrientation.Landscape);
 document.AddPage().AddText("This page is landscape.", 50, 540, 18);
 
-// Pages added after a change take the new orientation; earlier pages keep theirs.
-document.PageOrientation = PdfPageOrientation.Portrait;
-document.AddPage().AddText("This page is portrait.", 50, 780, 18);
+// One page can have its own orientation; the document stays landscape.
+document.AddPage(PdfPageOrientation.Portrait).AddText("This page is portrait.", 50, 780, 18);
 
 document.Save("landscape-and-portrait.pdf");
 ```
 
 - Landscape puts the page's long side across, and Portrait puts it up and down, for every `PdfPageSize`. An A4 landscape page is 842 points wide and 595 high, so text near its top has a `y` of about 540, not 780.
-- Each page keeps the orientation in effect when it is added, as it keeps its size. The pages a table or the body flow continues onto have the orientation of the page they started on, and headers, footers, margins, and page breaks use each page's own width and height.
+- Set the orientation for the document, in the constructor or with `document.PageOrientation`, and for a single page with `AddPage(PdfPageOrientation.Portrait)`. Changing `document.PageOrientation` applies to pages added afterwards.
+- Each page keeps the orientation it was added with, as it keeps its size. The pages a table or the body flow continues onto have the orientation of the page they started on, and headers, footers, margins, and page breaks use each page's own width and height.
 - Body flow that starts right after pages added from an existing PDF uses the size and orientation set when those pages were added, so choose the orientation before `AddPages`, or call `AddPage()` after it.
 - Until you choose, every size is portrait except Ledger, which is wide.
 - `AddPage(width, height)` uses the size you give and never turns it, and pages added from an existing PDF keep theirs.

@@ -117,6 +117,7 @@ public class PublicSurfaceTests
                 typeof(PdfFontLoadOptions).GetProperty(nameof(PdfFontLoadOptions.FaceIndex))!,
                 typeof(PdfDocument).GetConstructor(new[] { typeof(PdfPageSize), typeof(PdfPageOrientation) })!,
                 typeof(PdfDocument).GetProperty(nameof(PdfDocument.PageOrientation))!,
+                typeof(PdfDocument).GetMethod(nameof(PdfDocument.AddPage), new[] { typeof(PdfPageOrientation) })!,
                 typeof(PdfHtmlConvertOptions).GetProperty(nameof(PdfHtmlConvertOptions.PageOrientation))!,
                 typeof(PdfPageSizeExtensions).GetMethod(nameof(PdfPageSizeExtensions.ToDimensions), new[] { typeof(PdfPageSize), typeof(PdfPageOrientation) })!,
             })
