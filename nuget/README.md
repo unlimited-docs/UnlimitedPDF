@@ -200,7 +200,7 @@ document.Save("landscape-and-portrait.pdf");
 - Landscape puts the page's long side across, and Portrait puts it up and down, for every `PdfPageSize`. An A4 landscape page is 842 points wide and 595 high, so text near its top has a `y` of about 540, not 780.
 - Set the orientation for the document, in the constructor or with `document.PageOrientation`, and for a single page with `AddPage(PdfPageOrientation.Portrait)`. Changing `document.PageOrientation` applies to pages added afterwards.
 - Each page keeps the orientation it was added with, as it keeps its size. The pages a table or the body flow continues onto have the orientation of the page they started on, and headers, footers, margins, and page breaks use each page's own width and height.
-- Body flow that starts right after pages added from an existing PDF uses the size and orientation set when those pages were added, so choose the orientation before `AddPages`, or call `AddPage()` after it.
+- Body flow that starts right after pages added from an existing PDF goes on a new page with the size and orientation set when its first item is added, so you can choose them before or after `AddPages`.
 - Until you choose, every size is portrait except Ledger, which is wide.
 - `AddPage(width, height)` uses the size you give and never turns it, and pages added from an existing PDF keep theirs.
 - `PdfPageSize.A4.ToDimensions(PdfPageOrientation.Landscape)` returns the width and height in points.

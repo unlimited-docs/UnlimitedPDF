@@ -15,6 +15,7 @@ public class PageOrientationLayoutTests
     private const double LandscapeWidth = 841.89;
     private const string A4Portrait = "[0 0 595.28 841.89]";
     private const string LandscapeBox = "[0 0 841.89 595.28]";
+    private const string CoverBox = "[0 0 612 792]";
     private const double LineHeight = 14.4;
     private const int Precision = 2;
 
@@ -223,21 +224,100 @@ public class PageOrientationLayoutTests
     }
 
     [Theory]
-    [InlineData(false, A4Portrait)]
-    [InlineData(true, LandscapeBox)]
-    public void Flow_right_after_an_import_takes_the_orientation_set_at_the_import_as_the_guide_says(bool addsPage, string expected)
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    public void Flow_after_an_import_takes_the_orientation_set_at_its_first_item(int imports, bool addsPage)
     {
-        var cover = new PdfDocument(PdfPageSize.Letter);
-        cover.AddPage();
+        // TS-50.
         var document = new PdfDocument();
-        document.AddPages(PdfFile.FromBytes(PdfPageReader.SaveBytes(cover)));
+        for (int i = 0; i < imports; i++) document.AddPages(Cover());
         document.PageOrientation = PdfPageOrientation.Landscape;
         if (addsPage) document.AddPage();
-        document.Body.AddText("flow");
+        AddLines(document, 50);
 
         var pages = PdfPageReader.Save(document);
 
-        Assert.Equal(new[] { "[0 0 612 792]", expected }, pages.Select(p => p.MediaBox));
+        Assert.Equal(Enumerable.Repeat(CoverBox, imports).Concat(new[] { LandscapeBox, LandscapeBox }), pages.Select(p => p.MediaBox));
+        Assert.All(pages.Skip(imports).SelectMany(p => p.LayoutTexts()), line => Assert.InRange(line.Baseline, 0, LandscapeHeight));
+    }
+
+    [Fact]
+    public void Flow_after_an_import_takes_the_page_size_set_at_its_first_item_and_earlier_flow_keeps_its_own()
+    {
+        // TS-50.
+        var document = new PdfDocument();
+        document.Body.AddText("before");
+        document.AddPages(Cover());
+        document.PageSize = PdfPageSize.A5;
+        document.Body.AddText("after");
+
+        var pages = PdfPageReader.Save(document);
+
+        Assert.Equal(new[] { A4Portrait, CoverBox, "[0 0 419.53 595.28]" }, pages.Select(p => p.MediaBox));
+    }
+
+    [Fact]
+    public void Flow_after_an_import_keeps_its_orientation_once_it_has_started()
+    {
+        // TS-51.
+        var document = new PdfDocument();
+        document.AddPages(Cover());
+        document.Body.AddText("first");
+        document.PageOrientation = PdfPageOrientation.Landscape;
+        AddLines(document, 70);
+
+        var pages = PdfPageReader.Save(document);
+
+        Assert.Equal(new[] { CoverBox, A4Portrait, A4Portrait }, pages.Select(p => p.MediaBox));
+    }
+
+    [Fact]
+    public void The_remaining_height_after_an_import_follows_the_orientation_until_flow_starts()
+    {
+        // TS-52.
+        var document = new PdfDocument();
+        document.AddPages(Cover());
+        document.PageOrientation = PdfPageOrientation.Landscape;
+
+        double read = document.Body.RemainingHeight;
+        document.Body.AddText("flow");
+
+        Assert.Equal(LandscapeHeight, read, Precision);
+        Assert.Equal(new[] { CoverBox, LandscapeBox }, PdfPageReader.Save(document).Select(p => p.MediaBox));
+    }
+
+    [Fact]
+    public void A_read_after_an_import_made_wrong_by_an_orientation_change_fails_the_save_naming_the_settings()
+    {
+        // TS-52.
+        var document = new PdfDocument();
+        document.AddPages(Cover());
+        _ = document.Body.RemainingHeight;
+        document.PageOrientation = PdfPageOrientation.Landscape;
+        document.Body.AddText("flow");
+
+        var error = Assert.Throws<InvalidOperationException>(() => PdfPageReader.SaveBytes(document));
+
+        Assert.Contains("the page layout settings", error.Message);
+    }
+
+    [Theory]
+    [InlineData("nothing", new[] { CoverBox })]
+    [InlineData("page", new[] { CoverBox, LandscapeBox })]
+    [InlineData("import", new[] { CoverBox, CoverBox, LandscapeBox })]
+    public void A_read_after_an_import_that_no_flow_item_follows_stays_valid(string next, string[] expected)
+    {
+        // TS-53.
+        var document = new PdfDocument();
+        document.AddPages(Cover());
+        _ = document.Body.RemainingHeight;
+        document.PageOrientation = PdfPageOrientation.Landscape;
+        if (next == "page") document.AddPage();
+        if (next == "import") document.AddPages(Cover());
+        if (next != "nothing") document.Body.AddText("flow");
+
+        Assert.Equal(expected, PdfPageReader.Save(document).Select(p => p.MediaBox));
     }
 
     [Fact]
@@ -328,6 +408,11 @@ public class PageOrientationLayoutTests
 
     #region Private Methods
 
+    private static void AddLines(PdfDocument document, int count)
+    {
+        for (int i = 0; i < count; i++) document.Body.AddText("line " + i.ToString(CultureInfo.InvariantCulture));
+    }
+
     private static PdfDocument Banded(PdfPageOrientation orientation)
     {
         var document = new PdfDocument(PdfPageSize.A4, orientation) { MarginTop = 20, MarginBottom = 20 };
@@ -336,6 +421,13 @@ public class PageOrientationLayoutTests
         document.Footer.Height = 30;
         document.Footer.AddText("Page {page} of {pages}", 0, 5);
         return document;
+    }
+
+    private static PdfFile Cover()
+    {
+        var cover = new PdfDocument(PdfPageSize.Letter);
+        cover.AddPage();
+        return PdfFile.FromBytes(PdfPageReader.SaveBytes(cover));
     }
 
     private static PdfDocument Landscape(double margin) => new(PdfPageSize.A4, PdfPageOrientation.Landscape)

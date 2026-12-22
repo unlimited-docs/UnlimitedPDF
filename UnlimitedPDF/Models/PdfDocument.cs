@@ -355,11 +355,13 @@ public class PdfDocument
     }
 
     /// <summary>
-    /// Records the page size of the library's first flow page when the first flow item comes before any caller page.
+    /// Records the size of the page the library adds for the next flow item, when that item is the first one before any
+    /// caller page or the first one after imported pages (WR-045).
     /// </summary>
     internal void FlowItemAdding()
     {
         if (_pageEntries.Count == 0 && _flowRootSize is null) _flowRootSize = CurrentPageDimensions;
+        SizeFlowAfterImport();
     }
 
     /// <summary>
@@ -373,6 +375,7 @@ public class PdfDocument
     /// <returns>The height from the cursor to the body bottom of that page, in points.</returns>
     internal double QueryRemaining()
     {
+        SizeFlowAfterImport();
         var roots = Roots();
 
         // The live plan is reused only while nothing it already planned can have changed: the layout settings, the
@@ -477,9 +480,10 @@ public class PdfDocument
 
             if (now.Page == query.PageNumber && Math.Abs(now.Value - query.Value) <= 1e-6) continue;
 
-            // Only a read taken before any page or flow item depends on the size and orientation set then; every later
-            // one uses its page's own (WR-045).
-            bool pageChanged = query.CallerPages == 0 && query.FlowCount == 0 && rootIndex >= 0 && roots[rootIndex].Size != query.PageSize;
+            // Only a read taken before the first flow item of a page the library adds depends on the size and orientation
+            // set then; every later one uses its page's own (WR-045).
+            bool pageChanged = rootIndex >= 0 && roots[rootIndex].Size != query.PageSize
+                && (query.CallerPages == 0 ? query.FlowCount == 0 : roots[rootIndex].IsImported && query.FlowCount == roots[rootIndex].FlowStart);
 
             string cause;
             if (pageChanged || query.Settings != settings)
@@ -1200,6 +1204,15 @@ public class PdfDocument
         return roots;
     }
 
+    // Flow after imported pages takes the size and orientation in effect at its first item (WR-045). Until then each
+    // Body.RemainingHeight read takes them too, so a read that no flow item follows is checked against what it was given.
+    private void SizeFlowAfterImport()
+    {
+        if (_pageEntries.Count == 0) return;
+        var last = _pageEntries[_pageEntries.Count - 1];
+        if (last.Builder is null && last.FlowStart == Body.Items.Count) last.PageSize = CurrentPageDimensions;
+    }
+
     // The header or footer whose content a page shows: from the most specific matching page settings that set content,
     // Last-page settings included, or the document's (WR-032).
     private PdfPageSection SectionFor(int number, int pageCount, bool footer)
@@ -1784,6 +1797,8 @@ public class PdfDocument
         public List<PageEntry> Chain { get; } = new();
 
         public int FlowStart { get; set; }
+
+        public PageDimensions PageSize { get; set; } = PageSize;
     }
 
     /// <summary>

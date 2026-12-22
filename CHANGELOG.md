@@ -13,6 +13,7 @@ What changed in each release of the [UnlimitedPDF package](https://www.nuget.org
 - New: document properties (`PdfDocument.Title`, `Author`, `Subject`, `Keywords`, `Creator`, `CreationDate`, `ModificationDate`, `Language`). Viewers show the title in place of the file name, and screen readers use the language.
 - New: `PdfDocument.CompressStreams`, on by default. Saving compresses the page content and the other streams the library writes itself with `/Filter /FlateDecode`, the lossless compression every PDF reader supports, so pages look exactly as before.
 - Changed: saved PDFs are smaller; a page of text is a small fraction of its 1.2.0 size. Set `CompressStreams` to false for uncompressed output, for example to compare saved bytes or read page operators directly; the file is then the same as 1.2.0 writes. Pages copied from an existing PDF, font programs, and images are written as before.
+- Changed: body flow that starts right after `AddPages` uses the page size and orientation set when its first item is added, as it does in a document without added pages. Before, it used the `PageSize` set when `AddPages` was called, so only documents that change `PageSize` between the two differ.
 
 ## 1.2.0
 
