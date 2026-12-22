@@ -63,7 +63,15 @@ public abstract class PdfPattern
         {
             var commands = new List<DrawingCommand>();
             var surface = new PdfPageDrawing(commands.Add, PdfDrawingOrigin.BottomLeft, Height, isCell: true);
-            DrawCell(surface);
+            try
+            {
+                DrawCell(surface);
+            }
+            finally
+            {
+                // A surface kept past the callback refuses to draw rather than drawing into a cell already taken (A10).
+                surface.Finish();
+            }
             // A pattern drawn earlier keeps its own depth, so a chain built from finished patterns is counted too.
             int depth = surface.DeepestPattern + 1;
             if (depth > MaxDepth) throw TooDeep();

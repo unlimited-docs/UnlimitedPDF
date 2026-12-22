@@ -1,5 +1,5 @@
+using System.Text.RegularExpressions;
 using UnlimitedPDF;
-using UnlimitedPDF.Tests.Support;
 
 namespace UnlimitedPDF.Tests;
 
@@ -128,7 +128,7 @@ public class DrawingGlyphRunTests
             d.DrawGlyphs(font, 10, run, 130, 396, PdfColor.White);
         });
 
-        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(content, System.Text.RegularExpressions.Regex.Escape("q\n" + cm)).Count);
+        Assert.Equal(3, Regex.Matches(content, Regex.Escape("q\n" + cm)).Count);
         int glyphs = content.IndexOf("BT /E1 10 Tf 1 0 0 1 130 396 Tm", StringComparison.Ordinal);
         Assert.True(glyphs > content.LastIndexOf("q\n" + cm, StringComparison.Ordinal), "the run is drawn inside the rotation");
         Assert.Equal("AV", text);
@@ -153,7 +153,7 @@ public class DrawingGlyphRunTests
         Assert.Equal(new[] { "a", "x" }, inspector.PageText(errors)[0].Split('\n').Take(2));
         // The only finding is the glyph meant to have no entry; both runs that draw it copy through ActualText.
         Assert.All(errors, error => Assert.EndsWith($"glyph code {extra} of font /E1 has no ToUnicode entry.", error));
-        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(PdfPageReader.Read(PdfPageReader.SaveBytes(document))[0].Content, "ActualText").Count);
+        Assert.Equal(2, Regex.Matches(PdfPageReader.Read(PdfPageReader.SaveBytes(document))[0].Content, "ActualText").Count);
         var embedded = inspector.Fonts()[0];
         Assert.False(embedded.ToUnicode.ContainsKey(extra));
         Assert.True(embedded.Widths.ContainsKey(extra));
@@ -246,7 +246,7 @@ public class DrawingGlyphRunTests
             d.DrawGlyphs(font, 10, second, 0, 20, PdfColor.Black);
         });
 
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(content, "ActualText"));
+        Assert.Single(Regex.Matches(content, "ActualText"));
         Assert.Contains("/ActualText <FEFF0251>", content);
     }
 

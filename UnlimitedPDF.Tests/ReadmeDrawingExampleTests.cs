@@ -1,4 +1,5 @@
-using System.Text;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using UnlimitedPDF.Tests.Rendering;
 
 namespace UnlimitedPDF.Tests;
@@ -31,7 +32,7 @@ public sealed class ReadmeDrawingExampleTests : IDisposable
         // and the font is the demo app's Noto Sans (FD-016).
         Directory.CreateDirectory(_root);
         File.WriteAllBytes(Path.Combine(_root, "photo.jpg"), new JpegBuilder { Width = 120, Height = 90 }.Build());
-        File.Copy(RepositoryFile(Path.Combine("UnlimitedPDF.Demos.BlazorWasm", "wwwroot", "fonts", "NotoSans-Regular.ttf")), Path.Combine(_root, "NotoSans-Regular.ttf"));
+        File.Copy(Path.Combine(Fixtures.DemoWebRoot(), "fonts", "NotoSans-Regular.ttf"), Path.Combine(_root, "NotoSans-Regular.ttf"));
         string At(string path) => Path.Combine(_root, path);
 
         var document = new PdfDocument
@@ -142,6 +143,7 @@ public sealed class ReadmeDrawingExampleTests : IDisposable
             Assert.Contains("`PdfFont.GetEmbeddingPermission(bytes)` (from 1.3.0)", text, StringComparison.Ordinal);
         }
         Assert.Contains("and, from 1.3.0, one face of a `.ttc` or `.otc` collection)", RepositoryDocs.Read(Path.Combine("UnlimitedPDF.Demos.BlazorWasm", "wwwroot", "llms.txt")), StringComparison.Ordinal);
+        Assert.Contains("From 1.3.0, a font collection (.ttc or .otc) loads one face", RepositoryDocs.Read(Path.Combine("UnlimitedPDF.Demos.BlazorWasm", "Samples", "FaqQuestions.cs")), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -156,7 +158,7 @@ public sealed class ReadmeDrawingExampleTests : IDisposable
 
         foreach (string line in code.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0 && line != "using UnlimitedPDF;"))
         {
-            string expected = System.Text.RegularExpressions.Regex.Replace(line, "\"([\\w-]+\\.(?:jpg|ttf|pdf))\"", "At(\"$1\")");
+            string expected = Regex.Replace(line, "\"([\\w-]+\\.(?:jpg|ttf|pdf))\"", "At(\"$1\")");
             Assert.Contains(expected, test, StringComparison.Ordinal);
         }
     }
@@ -165,10 +167,10 @@ public sealed class ReadmeDrawingExampleTests : IDisposable
 
     #region Private Methods
 
-    private static string RepositoryFile(string relative, [System.Runtime.CompilerServices.CallerFilePath] string source = "") =>
+    private static string RepositoryFile(string relative, [CallerFilePath] string source = "") =>
         Path.Combine(Path.GetDirectoryName(source)!, "..", relative);
 
-    private static string ThisFile([System.Runtime.CompilerServices.CallerFilePath] string source = "") => source;
+    private static string ThisFile([CallerFilePath] string source = "") => source;
 
     #endregion
 

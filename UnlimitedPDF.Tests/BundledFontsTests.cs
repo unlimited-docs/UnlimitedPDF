@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using UnlimitedPDF.Demos.BlazorWasm.Samples;
 using UnlimitedPDF.Demos.BlazorWasm.Samples.Inputs;
 using UnlimitedPDF.Demos.BlazorWasm.Services;
@@ -148,15 +149,19 @@ public class BundledFontsTests
         // The Drawing demo loads only Noto Sans, for its glyph run, and says so when it fails rather than leaving the
         // word out silently (D-027).
         string drawing = DemosFile("Pages/Playground/Create/Drawing.razor");
-        Assert.Contains("BundledFonts.LoadAsync(Http, [FontScript.Latin])", drawing, StringComparison.Ordinal);
         Assert.Contains("role=\"status\">The included font couldn't be loaded, so the word drawn as a glyph run is left out. Reload the page to try again.</p>", drawing, StringComparison.Ordinal);
         Assert.Contains("_fontMissing = font is null;", drawing, StringComparison.Ordinal);
 
-        // It fetches only the site's own picture and font, through site-relative paths, and uploads nothing (AC-28, D-027).
+        // It fetches only the site's own picture and font, through site-relative paths, and uploads nothing (AC-28,
+        // D-027): its only services are the picture store and the site's HttpClient, used once each, and it names no
+        // address, makes no client of its own, and has no script calls, uploads, or markup that loads anything.
+        Assert.Equal(new[] { "@inject SampleImageStore ImageStore", "@inject HttpClient Http" },
+            drawing.Split('\n').Select(line => line.Trim()).Where(line => line.StartsWith("@inject", StringComparison.Ordinal)));
+        Assert.Equal(1, CountOf(drawing, "ImageStore."));
         Assert.Equal(1, CountOf(drawing, "ImageStore.GetAsync(\"dock.jpg\")"));
         Assert.Equal(1, CountOf(drawing, "BundledFonts.LoadAsync(Http, [FontScript.Latin])"));
-        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(drawing, @"\bHttp\b").Count); // the injection and the font loader
-        foreach (var request in new[] { "PostAsync", "PutAsync", "SendAsync", "GetByteArrayAsync", "GetStreamAsync", "GetStringAsync", "fetch(", "InputFile" })
+        Assert.Equal(2, Regex.Matches(drawing, @"\bHttp\b").Count); // the injection and the font loader
+        foreach (var request in new[] { "://", "HttpClient(", "[Inject]", "IJSRuntime", "JS.", "fetch(", "InputFile", "<img", "src=", "href=" })
             Assert.DoesNotContain(request, drawing, StringComparison.Ordinal);
         Assert.Contains("_http.GetByteArrayAsync($\"images/{fileName}\")", DemosFile("Services/SampleImageStore.cs"), StringComparison.Ordinal);
         Assert.Contains("http.GetByteArrayAsync(\"fonts/\" + fileName)", DemosFile("Services/BundledFonts.cs"), StringComparison.Ordinal);

@@ -59,6 +59,23 @@ public class GoldenOutputTests
         AssertMatchesObjectsGolden(GoldenDocuments.DrawingSample, GoldenFiles.ObjectsText(bytes));
     }
 
+    [Fact]
+    public void Without_its_font_the_drawing_sample_draws_everything_but_the_word()
+    {
+        // AC-28 (CR-001): when the font can't be loaded the page says so (BundledFontsTests) and draws the rest.
+        var picture = PdfImage.FromFile(Path.Combine(Fixtures.DemoWebRoot(), "images", "dock.jpg"));
+        byte[] bytes = PdfPageReader.SaveBytes(DrawingSample.Build(new DrawingInput(), picture, font: null));
+
+        PdfStructureChecker.AssertValid(bytes);
+        string objects = GoldenFiles.ObjectsText(bytes);
+        Assert.Contains("/ShadingType 2", objects, StringComparison.Ordinal); // the gradient banner
+        Assert.Contains("/Subtype /Image", objects, StringComparison.Ordinal); // the picture
+        Assert.Contains("| [8 6] 0 d", objects, StringComparison.Ordinal); // the dashed curve
+        Assert.Contains("/PatternType 1", objects, StringComparison.Ordinal); // the hatch strip
+        Assert.DoesNotContain("| BT ", objects, StringComparison.Ordinal);
+        Assert.DoesNotContain("/FontFile", objects, StringComparison.Ordinal);
+    }
+
     #endregion
 
     #region Private Methods

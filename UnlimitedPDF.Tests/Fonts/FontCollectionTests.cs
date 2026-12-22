@@ -1,5 +1,4 @@
 using UnlimitedPDF;
-using UnlimitedPDF.Tests.Support;
 
 namespace UnlimitedPDF.Tests.Fonts;
 

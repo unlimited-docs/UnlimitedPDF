@@ -1,5 +1,6 @@
+using System.Text.RegularExpressions;
 using UnlimitedPDF;
-using UnlimitedPDF.Tests.Support;
+using UnlimitedPDF.Tests.Rendering;
 
 namespace UnlimitedPDF.Tests;
 
@@ -129,6 +130,35 @@ public class DrawingSurfaceTests
         var (x, y) = topLeft.CurrentTransform.TransformPoint(72, 50);
         Assert.Equal(72, x, 9);
         Assert.Equal(841.89 - 50, y, 9);
+    }
+
+    [Fact]
+    public void Both_origins_render_the_same_page_for_content_mapped_between_them()
+    {
+        // AC-25 (CR-001): a gradient, a clip, a see-through fill, and a stroke placed at y on the top-left origin and at
+        // height - y on the bottom-left origin land in the same places once each element's transform is applied.
+        const double height = 300;
+        string Rendered(PdfDrawingOrigin origin)
+        {
+            Func<double, double> y = origin == PdfDrawingOrigin.TopLeft ? value => value : value => height - value;
+            PdfPath Box(double left, double top, double right, double bottom) =>
+                new PdfPath().MoveTo(left, y(top)).LineTo(right, y(top)).LineTo(right, y(bottom)).LineTo(left, y(bottom)).Close();
+            var document = new PdfDocument();
+            var drawing = document.AddPage(400, height).GetDrawing(origin);
+            var stops = new[] { new PdfGradientStop(0, PdfColor.FromRgb(255, 0, 0)), new PdfGradientStop(1, PdfColor.FromRgb(0, 0, 255)) };
+            drawing.Fill(Box(20, 20, 200, 80), new PdfLinearGradient(20, y(20), 20, y(80), stops));
+            drawing.Save();
+            drawing.Clip(Box(240, 20, 380, 140));
+            drawing.Fill(Box(220, 10, 390, 150), PdfColor.FromRgb(0, 128, 0), 0.5);
+            drawing.Restore();
+            drawing.Stroke(new PdfPath().MoveTo(20, y(200)).LineTo(380, y(260)), PdfColor.Black, new PdfStrokeStyle { Width = 2 });
+
+            var page = RenderTestFiles.RenderFirst(PdfPageReader.SaveBytes(document));
+            Assert.True(page.IsDrawn, page.Reason);
+            return PageSpace(page.Svg!);
+        }
+
+        Assert.Equal(Rendered(PdfDrawingOrigin.BottomLeft), Rendered(PdfDrawingOrigin.TopLeft));
     }
 
     [Fact]
@@ -296,6 +326,16 @@ public class DrawingSurfaceTests
         Assert.Equal(new PdfMatrix(-1, 0, 0, -1, 0, 0), PdfMatrix.CreateRotation(-180));
     }
 
+    [Fact]
+    public void Huge_angles_rotate_by_their_remainder_on_every_target_framework()
+    {
+        // 1e18 is 280 degrees past a whole number of turns; past about 8e17 degrees / 90 is a whole number, and past
+        // about 8e20 it no longer fits a long, whose conversion differs between frameworks (L2-14).
+        Assert.Equal(PdfMatrix.CreateRotation(280), PdfMatrix.CreateRotation(1e18));
+        Assert.Equal(PdfMatrix.CreateRotation(1e300 % 360), PdfMatrix.CreateRotation(1e300));
+        Assert.Equal(new PdfMatrix(0, -1, 1, 0, 0, 0), PdfMatrix.CreateRotation(270 + 360 * 1e6));
+    }
+
     #endregion
 
     #region Internal Methods
@@ -340,6 +380,41 @@ public class DrawingSurfaceTests
     {
         var document = new PdfDocument();
         return (document, document.AddPage());
+    }
+
+    // The rendered page with every path's points and every gradient's ends in page space, rounded, so two renderings
+    // that place the same shapes through different transforms compare equal. A path's points are sorted, since the two
+    // may trace a shape from different corners.
+    private static string PageSpace(string svg)
+    {
+        var lines = new List<string>();
+        var gradientTransforms = new Dictionary<string, double[]>();
+        foreach (Match path in Regex.Matches(svg, "<path d=\"([^\"]*)\" transform=\"matrix\\(([^)]*)\\)\"([^>]*)/>"))
+        {
+            var matrix = Numbers(path.Groups[2].Value);
+            lines.Add(string.Join(" ", Points(Numbers(path.Groups[1].Value), matrix).Order(StringComparer.Ordinal)) + path.Groups[3].Value);
+            var gradient = Regex.Match(path.Groups[3].Value, "fill=\"url\\(#([^)]+)\\)\"");
+            if (gradient.Success) gradientTransforms[gradient.Groups[1].Value] = matrix;
+        }
+        foreach (Match gradient in Regex.Matches(svg, "<linearGradient id=\"([^\"]+)\" gradientUnits=\"userSpaceOnUse\" x1=\"([^\"]+)\" y1=\"([^\"]+)\" x2=\"([^\"]+)\" y2=\"([^\"]+)\""))
+        {
+            var ends = Numbers(string.Join(" ", gradient.Groups[2].Value, gradient.Groups[3].Value, gradient.Groups[4].Value, gradient.Groups[5].Value));
+            lines.Add("gradient " + string.Join(" ", Points(ends, gradientTransforms[gradient.Groups[1].Value])));
+        }
+        Assert.NotEmpty(gradientTransforms);
+        return string.Join("\n", lines);
+
+        static double[] Numbers(string text) =>
+            Regex.Matches(text, @"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?").Select(m => double.Parse(m.Value, CultureInfo.InvariantCulture)).ToArray();
+
+        static IEnumerable<string> Points(double[] numbers, double[] m)
+        {
+            for (int i = 0; i + 1 < numbers.Length; i += 2)
+            {
+                double x = m[0] * numbers[i] + m[2] * numbers[i + 1] + m[4], y = m[1] * numbers[i] + m[3] * numbers[i + 1] + m[5];
+                yield return string.Create(CultureInfo.InvariantCulture, $"{Math.Round(x, 3) + 0.0:0.###},{Math.Round(y, 3) + 0.0:0.###}");
+            }
+        }
     }
 
     private static PdfPath Star()

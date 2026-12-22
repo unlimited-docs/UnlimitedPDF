@@ -27,8 +27,9 @@ public static class DrawingSample
         double height = Math.Clamp(input.PageHeight, 320, 1440);
         var document = new PdfDocument { Title = "Drawing demo", Language = "en" };
         var drawing = document.AddPage(width, height).GetDrawing(PdfDrawingOrigin.TopLeft);
-        var start = ColorOf(input.StartColor, PdfColor.FromRgb(255, 122, 0));
-        var end = ColorOf(input.EndColor, PdfColor.FromRgb(106, 0, 168));
+        var defaults = new DrawingInput();
+        var start = ColorOf(input.StartColor, PdfColor.FromHex(defaults.StartColor));
+        var end = ColorOf(input.EndColor, PdfColor.FromHex(defaults.EndColor));
 
         // A banner filled with a linear gradient from one side to the other.
         drawing.Fill(new PdfPath().AddRectangle(24, 24, width - 48, 72),

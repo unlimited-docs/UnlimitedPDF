@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
 using UnlimitedPDF;
 using UnlimitedPDF.Models.Internal.Rendering;
-using UnlimitedPDF.Tests.Support;
 
 namespace UnlimitedPDF.Tests.Rendering;
 

@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
 using UnlimitedPDF;
 using UnlimitedPDF.Models.Internal.Rendering;
-using UnlimitedPDF.Tests.Support;
 
 namespace UnlimitedPDF.Tests;
 
@@ -98,6 +97,26 @@ public class DrawingPatternTests
         Assert.Contains("0 0 m\n5 0 l\n5 5 l\n0 5 l\nh\nf", file, StringComparison.Ordinal);
         Assert.DoesNotContain("BT", file, StringComparison.Ordinal);
         Assert.DoesNotContain("/FontFile", file, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_cell_surface_used_after_its_callback_is_refused()
+    {
+        PdfPageDrawing? kept = null;
+        var pattern = new PdfTilingPattern(10, 10, cell =>
+        {
+            kept = cell;
+            cell.Fill(new PdfPath().AddRectangle(0, 0, 5, 5), PdfColor.Black);
+        });
+        var document = new PdfDocument();
+        document.AddPage().Drawing.Fill(Square(), pattern);
+        byte[] before = PdfPageReader.SaveBytes(document);
+
+        // Drawing on a kept cell surface used to be dropped without a word (L4-10, A10).
+        var refused = Assert.Throws<InvalidOperationException>(() => kept!.Fill(new PdfPath().AddRectangle(0, 0, 9, 9), PdfColor.FromRgb(255, 0, 0)));
+
+        Assert.Equal("A pattern cell's surface can be used only inside its drawCell callback.", refused.Message);
+        Assert.Equal(before, PdfPageReader.SaveBytes(document));
     }
 
     [Fact]
@@ -309,7 +328,6 @@ public class DrawingPatternTests
     private static PdfTilingPattern Hatch() =>
         new(10, 10, cell => cell.Stroke(new PdfPath().MoveTo(0, 0).LineTo(10, 10), PdfColor.Black));
 
-    // A pattern whose cell fills with a pattern, and so on, depth patterns in all; each cell is drawn when first used.
     // A pattern whose cell fills the pattern below it at the given number of placements, to the given depth.
     private static PdfPattern Fanned(int depth, int breadth) => depth == 1
         ? Hatch()
@@ -323,6 +341,7 @@ public class DrawingPatternTests
             }
         });
 
+    // A pattern whose cell fills with a pattern, and so on, depth patterns in all; each cell is drawn when first used.
     private static PdfPattern Nested(int depth) => depth == 1
         ? Hatch()
         : new PdfTilingPattern(4, 4, cell => cell.Fill(new PdfPath().AddRectangle(0, 0, 2, 2), Nested(depth - 1)));

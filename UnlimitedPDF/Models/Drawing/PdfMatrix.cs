@@ -66,17 +66,20 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
         Guard.Finite(centerX, nameof(centerX), FiniteMessage);
         Guard.Finite(centerY, nameof(centerY), FiniteMessage);
 
+        // Reduced to one turn first: % is exact for doubles, so a huge angle keeps its true remainder and the quarter
+        // below fits an int on every target framework.
+        double angle = degrees % 360;
         // Exact values at quarter turns, so a 90-degree rotation writes 0 rather than 6.1E-17.
-        double turns = degrees / 90;
+        double turns = angle / 90;
         double cos, sin;
         if (turns == Math.Floor(turns))
         {
-            int quarter = (int)(((long)turns % 4 + 4) % 4);
+            int quarter = ((int)turns % 4 + 4) % 4;
             (cos, sin) = quarter switch { 0 => (1d, 0d), 1 => (0d, 1d), 2 => (-1d, 0d), _ => (0d, -1d) };
         }
         else
         {
-            double radians = degrees * Math.PI / 180;
+            double radians = angle * Math.PI / 180;
             (cos, sin) = (Math.Cos(radians), Math.Sin(radians));
         }
 

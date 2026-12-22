@@ -11,7 +11,7 @@ internal static class DrawingNumber
     /// <summary>
     /// The largest whole number PDF readers are required to handle (2,147,483,647); larger values are refused.
     /// </summary>
-    public const double MaxMagnitude = int.MaxValue;
+    private const double MaxMagnitude = int.MaxValue;
 
     private const string TooLargeMessage = "The value is past 2,147,483,647, the largest whole number PDF readers are required to handle.";
 
@@ -41,11 +41,12 @@ internal static class DrawingNumber
     /// </summary>
     /// <param name="value">The value.</param>
     /// <param name="paramName">The caller's parameter.</param>
-    /// <param name="message">The message when the value is not finite.</param>
+    /// <param name="message">The message when the value is not finite; null for <see cref="Guard"/>'s own.</param>
     /// <exception cref="ArgumentOutOfRangeException">The value is not finite or is too large to write.</exception>
-    public static void Ensure(double value, string paramName, string message = "The value must be a finite number of points.")
+    public static void Ensure(double value, string paramName, string? message = null)
     {
-        Guard.Finite(value, paramName, message);
+        if (message is null) Guard.Finite(value, paramName);
+        else Guard.Finite(value, paramName, message);
         if (IsTooLarge(value)) throw new ArgumentOutOfRangeException(paramName, value, TooLargeMessage);
     }
 

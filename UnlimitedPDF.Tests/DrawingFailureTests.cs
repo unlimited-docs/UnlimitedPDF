@@ -1,6 +1,5 @@
 using System.Reflection;
 using UnlimitedPDF.Models.Internal.Drawing;
-using UnlimitedPDF.Tests.Support;
 
 namespace UnlimitedPDF.Tests;
 

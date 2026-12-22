@@ -1,4 +1,3 @@
-using System.Globalization;
 using UnlimitedPDF;
 
 namespace UnlimitedPDF.Tests;

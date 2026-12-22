@@ -1,6 +1,5 @@
 using System.Text.RegularExpressions;
 using UnlimitedPDF;
-using UnlimitedPDF.Tests.Support;
 
 namespace UnlimitedPDF.Tests;
 

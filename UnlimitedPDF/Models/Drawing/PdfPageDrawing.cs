@@ -18,6 +18,7 @@ public sealed class PdfPageDrawing
 
     private readonly Action<DrawingCommand> _add;
     private readonly List<DrawingClip> _clips = new();
+    private bool _finished;
     private PdfMatrix _matrix;
     private readonly double _pageHeight;
     private readonly Stack<(PdfMatrix Matrix, int ClipCount)> _saved = new();
@@ -209,7 +210,7 @@ public sealed class PdfPageDrawing
         {
             GraphicsStateResource.Append(sb, sink, state);
             DrawingSyntax.AppendPath(sb, segments);
-            sb.Append(rule == PdfFillRule.EvenOdd ? "W* n\n" : "W n\n");
+            sb.Append(rule == PdfFillRule.EvenOdd ? "W* n\n" : "W n\n"); // W n = clip to the path, W* n = even-odd
             sb.Append(sink.Drawing.Name(colors)).Append(" sh\n"); // sh = paint the shading over the clip
         });
     }
@@ -256,7 +257,7 @@ public sealed class PdfPageDrawing
             // cs and scn = fill with the named pattern
             sb.Append("/Pattern cs ").Append(sink.Drawing.Name(resource)).Append(" scn\n");
             DrawingSyntax.AppendPath(sb, segments);
-            sb.Append(rule == PdfFillRule.EvenOdd ? "f*\n" : "f\n");
+            sb.Append(rule == PdfFillRule.EvenOdd ? "f*\n" : "f\n"); // f = fill non-zero, f* = fill even-odd
         });
     }
 
@@ -470,6 +471,11 @@ public sealed class PdfPageDrawing
             throw new ArgumentOutOfRangeException(paramName, opacity, "The opacity must be a number from 0 to 1.");
     }
 
+    /// <summary>
+    /// Ends a pattern cell's surface once its callback returns: later drawing calls are refused.
+    /// </summary>
+    internal void Finish() => _finished = true;
+
     #endregion
 
     #region Private Methods
@@ -531,8 +537,11 @@ public sealed class PdfPageDrawing
     }
 
     // Records a drawing command with the clips and transform in force now.
-    private void Record(Action<StringBuilder, PageDrawSink> body) =>
+    private void Record(Action<StringBuilder, PageDrawSink> body)
+    {
+        if (_finished) throw new InvalidOperationException("A pattern cell's surface can be used only inside its drawCell callback.");
         _add(new DrawingCommand(_clips.ToArray(), _matrix, body));
+    }
 
     // Returns the segments of a path that may be drawn, or throws.
     private static PathSegment[] Segments(PdfPath path)

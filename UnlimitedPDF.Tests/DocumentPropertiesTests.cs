@@ -1,6 +1,5 @@
 using UnlimitedPDF;
 using UnlimitedPDF.Models.Internal.Reading;
-using UnlimitedPDF.Tests.Support;
 
 namespace UnlimitedPDF.Tests;
 
