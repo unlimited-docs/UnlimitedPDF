@@ -42,4 +42,34 @@ public static class PdfPageSizeExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, null)
         };
     }
+
+    /// <summary>
+    /// Returns the width and height of a page size turned to <paramref name="pageOrientation"/>, in points (1/72 in):
+    /// the long side across for <see cref="PdfPageOrientation.Landscape"/>, and up and down for
+    /// <see cref="PdfPageOrientation.Portrait"/>, whichever way the size is listed (WR-045).
+    /// </summary>
+    /// <param name="pageSize">The page size.</param>
+    /// <param name="pageOrientation">The page orientation.</param>
+    /// <returns>The width and height, in points.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="pageSize"/> or <paramref name="pageOrientation"/>
+    /// is not a defined value.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Returns the width and height of a page size turned to an orientation, in points.")]
+    public static (double Width, double Height) ToDimensions(this PdfPageSize pageSize, PdfPageOrientation pageOrientation)
+    {
+        Guard.Defined(pageOrientation, nameof(pageOrientation));
+        var (width, height) = pageSize.ToDimensions();
+        return pageOrientation == PdfPageOrientation.Landscape
+            ? (Math.Max(width, height), Math.Min(width, height))
+            : (Math.Min(width, height), Math.Max(width, height));
+    }
+
+    /// <summary>
+    /// Returns the orientation a page size has when none is chosen: Ledger is listed wide and every other size tall
+    /// (WR-045). It never throws, so a property can read it.
+    /// </summary>
+    /// <param name="pageSize">The page size.</param>
+    /// <returns>The size's own orientation.</returns>
+    internal static PdfPageOrientation OwnOrientation(this PdfPageSize pageSize) =>
+        pageSize == PdfPageSize.Ledger ? PdfPageOrientation.Landscape : PdfPageOrientation.Portrait;
 }

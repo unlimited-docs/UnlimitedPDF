@@ -60,7 +60,7 @@ public class PublicSurfaceTests
     [InlineData(typeof(PdfTable), nameof(PdfTable.SetText), "0.0.3")]
     public void Edited_shipped_methods_record_their_first_version_and_a_description(Type type, string name, string version)
     {
-        var method = Assert.Single(type.GetMethods(PublicMembers), m => m.Name == name && !TakesFont(m) && !TakesOptions(m));
+        var method = Assert.Single(type.GetMethods(PublicMembers), m => m.Name == name && !TakesFont(m) && !TakesOptions(m) && !TakesOrientation(m));
 
         Assert.Equal(version, VersionOf(method));
         Assert.False(string.IsNullOrWhiteSpace(method.GetCustomAttribute<DescriptionAttribute>()?.Description));
@@ -179,8 +179,9 @@ public class PublicSurfaceTests
     [InlineData(typeof(PdfPageSizeExtensions), nameof(PdfPageSizeExtensions.ToDimensions), "pageSize")]
     public void Methods_have_their_1_0_0_parameter_order(Type type, string name, string parameters)
     {
-        // The 1.1.0 caller-font overloads are checked by Font_overloads_take_the_font_after_the_text.
-        var method = Assert.Single(type.GetMethods(PublicMembers), m => m.Name == name && !TakesFont(m) && !TakesOptions(m));
+        // The 1.1.0 caller-font overloads are checked by Font_overloads_take_the_font_after_the_text, and the 1.3.0
+        // orientation overload by Orientation_arrives_as_additions_with_a_version_and_a_description.
+        var method = Assert.Single(type.GetMethods(PublicMembers), m => m.Name == name && !TakesFont(m) && !TakesOptions(m) && !TakesOrientation(m));
         Assert.Equal(parameters, ParameterNames(method));
     }
 
@@ -210,6 +211,33 @@ public class PublicSurfaceTests
         Assert.Contains(typeof(PdfPageSettings), Library.GetExportedTypes());
         Assert.Contains(typeof(PdfPageTarget), Library.GetExportedTypes());
         Assert.Equal(new[] { "First", "Last", "Odd", "Even" }, Enum.GetNames(typeof(PdfPageTarget)));
+    }
+
+    [Fact]
+    public void Orientation_arrives_as_additions_with_a_version_and_a_description()
+    {
+        // TS-36: what apps compiled against 1.2.0 call is still there, with the same parameters (WR-045).
+        var sizeOnly = typeof(PdfDocument).GetConstructor(new[] { typeof(PdfPageSize) });
+        Assert.NotNull(sizeOnly);
+        Assert.Equal(PdfPageSize.A4, (PdfPageSize)sizeOnly!.GetParameters().Single().RawDefaultValue!);
+        var dimensions = typeof(PdfPageSizeExtensions).GetMethod(nameof(PdfPageSizeExtensions.ToDimensions), new[] { typeof(PdfPageSize) });
+        Assert.Equal(typeof((double, double)), dimensions?.ReturnType);
+
+        // TS-37: the additions.
+        var constructor = typeof(PdfDocument).GetConstructor(new[] { typeof(PdfPageSize), typeof(PdfPageOrientation) })!;
+        var turned = typeof(PdfPageSizeExtensions).GetMethod(nameof(PdfPageSizeExtensions.ToDimensions), new[] { typeof(PdfPageSize), typeof(PdfPageOrientation) })!;
+        var property = typeof(PdfDocument).GetProperty(nameof(PdfDocument.PageOrientation))!;
+        Assert.Equal("pageSize,pageOrientation", ParameterNames(constructor));
+        Assert.All(constructor.GetParameters(), parameter => Assert.False(parameter.IsOptional));
+        Assert.Equal("pageSize,pageOrientation", ParameterNames(turned));
+        Assert.Equal(typeof(PdfPageOrientation), property.PropertyType);
+        Assert.Equal(new[] { "Portrait", "Landscape" }, Enum.GetNames(typeof(PdfPageOrientation)));
+        Assert.All(new MemberInfo[] { constructor, turned, property }, member =>
+        {
+            Assert.Equal("1.3.0", VersionOf(member));
+            Assert.False(string.IsNullOrWhiteSpace(member.GetCustomAttribute<DescriptionAttribute>()?.Description));
+        });
+        Assert.Equal(2, typeof(PdfDocument).GetMethods(PublicMembers).Count(m => m.Name == nameof(PdfDocument.AddPage)));
     }
 
     [Fact]
@@ -382,6 +410,9 @@ public class PublicSurfaceTests
 
     // True for the 1.2.0 overloads that take text options (WR-041).
     private static bool TakesOptions(MethodBase method) => method.GetParameters().Any(p => p.ParameterType == typeof(PdfTextOptions));
+
+    // True for the 1.3.0 overload that takes a page orientation (WR-045).
+    private static bool TakesOrientation(MethodBase method) => method.GetParameters().Any(p => p.ParameterType == typeof(PdfPageOrientation));
 
     private static string ParameterNames(MethodBase method) => string.Join(",", method.GetParameters().Select(p => p.Name));
 

@@ -108,11 +108,13 @@ class UnlimitedPDF.PdfDocument
   System.String? Subject { public get; public set }
   System.String? Title { public get; public set }
   UnlimitedPDF.PdfBodyFlow Body { public get }
+  UnlimitedPDF.PdfPageOrientation PageOrientation { public get; public set }
   UnlimitedPDF.PdfPageSection Footer { public get }
   UnlimitedPDF.PdfPageSection Header { public get }
   UnlimitedPDF.PdfPageSize PageSize { public get; public set }
   UnlimitedPDF.PdfTextDirection TextDirection { public get; public set }
   public .ctor(UnlimitedPDF.PdfPageSize pageSize = 4)
+  public .ctor(UnlimitedPDF.PdfPageSize pageSize, UnlimitedPDF.PdfPageOrientation pageOrientation)
   public System.Collections.Generic.IReadOnlyList<System.String> FindMissingCharacters(System.String text, UnlimitedPDF.PdfFont? font = null)
   public System.Threading.Tasks.Task SaveAsync(System.IO.Stream stream, System.Threading.CancellationToken cancellationToken = null)
   public System.Threading.Tasks.Task SaveAsync(System.String path, System.Threading.CancellationToken cancellationToken = null)
@@ -414,6 +416,9 @@ sealed class UnlimitedPDF.PdfPageInfo
   System.Boolean IsLast { public get }
   System.Int32 PageCount { public get }
   System.Int32 PageNumber { public get }
+enum UnlimitedPDF.PdfPageOrientation : Int32, System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+  Landscape = 1
+  Portrait = 0
 sealed class UnlimitedPDF.PdfPageRange
   System.Int32 FirstPage { public get }
   System.Int32 LastPage { public get }
@@ -450,6 +455,7 @@ enum UnlimitedPDF.PdfPageSize : Int32, System.IComparable, System.IConvertible, 
   Tabloid = 11
 static class UnlimitedPDF.PdfPageSizeExtensions
   public static System.ValueTuple<System.Double, System.Double> ToDimensions(UnlimitedPDF.PdfPageSize pageSize)
+  public static System.ValueTuple<System.Double, System.Double> ToDimensions(UnlimitedPDF.PdfPageSize pageSize, UnlimitedPDF.PdfPageOrientation pageOrientation)
 enum UnlimitedPDF.PdfPageTarget : Int32, System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
   Even = 3
   First = 0

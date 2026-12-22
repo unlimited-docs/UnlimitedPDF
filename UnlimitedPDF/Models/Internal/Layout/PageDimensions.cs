@@ -28,13 +28,15 @@ internal readonly record struct PageDimensions(double Width, double Height)
     #region Public Methods
 
     /// <summary>
-    /// Returns the dimensions of a named page size.
+    /// Returns the dimensions of a named page size, turned to <paramref name="orientation"/> when one is chosen
+    /// (WR-045).
     /// </summary>
     /// <param name="size">The page size.</param>
+    /// <param name="orientation">The chosen orientation, or null for the size's own shape.</param>
     /// <returns>The dimensions.</returns>
-    public static PageDimensions From(PdfPageSize size)
+    public static PageDimensions From(PdfPageSize size, PdfPageOrientation? orientation = null)
     {
-        var (width, height) = size.ToDimensions();
+        var (width, height) = orientation is { } chosen ? size.ToDimensions(chosen) : size.ToDimensions();
         return new PageDimensions(width, height);
     }
 
