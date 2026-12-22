@@ -67,9 +67,11 @@ public static class ToolOperations
     /// <param name="html">The HTML.</param>
     /// <param name="pictures">The added pictures, by file name.</param>
     /// <param name="pageSize">The page size.</param>
+    /// <param name="pageOrientation">The page orientation.</param>
     /// <param name="fileName">The result's file name.</param>
     /// <returns>The result, listing the pictures the HTML names that were not supplied.</returns>
-    public static async Task<ToolResult> HtmlToPdfAsync(string html, IReadOnlyDictionary<string, byte[]> pictures, PdfPageSize pageSize, string fileName)
+    public static async Task<ToolResult> HtmlToPdfAsync(
+        string html, IReadOnlyDictionary<string, byte[]> pictures, PdfPageSize pageSize, PdfPageOrientation pageOrientation, string fileName)
     {
         var leftOut = new List<string>();
         var result = await RunAsync(async () =>
@@ -79,7 +81,7 @@ public static class ToolOperations
             var supplied = new HashSet<string>(pictures.Keys, StringComparer.OrdinalIgnoreCase);
             leftOut.AddRange(named.Where(p => p.IsWebAddress || !supplied.Contains(p.FileName)).Select(p => p.Reference));
             using var output = new MemoryStream();
-            await PdfOperations.ConvertHtmlAsync(loaded, output, new PdfHtmlConvertOptions { PageSize = pageSize });
+            await PdfOperations.ConvertHtmlAsync(loaded, output, new PdfHtmlConvertOptions { PageSize = pageSize, PageOrientation = pageOrientation });
             byte[] bytes = output.ToArray();
             int count = PdfFile.FromBytes(bytes).PageCount;
             return [new ToolPdf(fileName, bytes, count, 1, count)];

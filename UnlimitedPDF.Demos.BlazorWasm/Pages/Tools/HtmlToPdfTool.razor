@@ -89,6 +89,15 @@
                 </div>
             </div>
             <div class="tool-option">
+                <span class="field-label" id="html-orientation">Orientation</span>
+                <div class="segmented" role="group" aria-labelledby="html-orientation">
+                    @foreach (var orientation in Enum.GetValues<PdfPageOrientation>())
+                    {
+                        <button type="button" aria-pressed="@(_orientation == orientation ? "true" : "false")" @onclick="() => _orientation = orientation">@orientation</button>
+                    }
+                </div>
+            </div>
+            <div class="tool-option">
                 <label for="html-name">Save as</label>
                 <input id="html-name" class="form-control" @bind="_name" placeholder="@DefaultName" spellcheck="false" />
             </div>
@@ -124,6 +133,7 @@
     private string _html = string.Empty;
     private string? _htmlName;
     private string? _name;
+    private PdfPageOrientation _orientation = PdfPageOrientation.Portrait;
     private IReadOnlyList<HtmlPicture> _pictures = [];
     private PdfPageSize _size = PdfPageSize.A4;
 
@@ -149,9 +159,10 @@
         string html = _html;
         var pictures = new Dictionary<string, byte[]>(_added, StringComparer.OrdinalIgnoreCase);
         var size = _size;
+        var orientation = _orientation;
         string output = SafeFileName.For(string.IsNullOrWhiteSpace(_name) ? DefaultName : _name, DefaultName);
         string source = SafeFileName.For(_htmlName, "page", ".html");
-        return RunAsync(() => ToolOperations.HtmlToPdfAsync(html, pictures, size, output));
+        return RunAsync(() => ToolOperations.HtmlToPdfAsync(html, pictures, size, orientation, output));
     }
 
     private static bool IsHtml(string name) =>

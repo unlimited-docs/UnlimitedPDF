@@ -510,7 +510,7 @@ public static class SampleCatalog
     /// </summary>
     public static SampleDemo TextAndPages { get; } = new(
         "Text and pages",
-        "Choose a page size, place text at any position and size, and add pages.",
+        "Choose a page size and orientation, place text at any position and size, and add pages.",
         "playground/create/text-and-pages",
         "TextBasicsSample.cs",
         "text-and-pages.pdf",

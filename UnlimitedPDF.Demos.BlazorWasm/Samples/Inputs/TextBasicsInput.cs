@@ -7,6 +7,40 @@ namespace UnlimitedPDF.Demos.BlazorWasm.Samples.Inputs;
 /// </summary>
 public sealed class TextBasicsInput
 {
+    #region Fields and Constants
+
+    // How far below the heading's size the body line sits, and the room the letters under its baseline need.
+    private const int BodyLineDrop = 14;
+    private const int BodyLineDepth = 4;
+
+    #endregion
+
+    #region Methods
+
+    #region Public Methods
+
+    /// <summary>
+    /// Changes the page and keeps the text at the same distance from the top of it, because positions are measured
+    /// from the bottom. Text that was on the page stops at its bottom edge.
+    /// </summary>
+    /// <param name="pageSize">The new page size.</param>
+    /// <param name="pageOrientation">The new page orientation.</param>
+    public void ChangePage(PdfPageSize pageSize, PdfPageOrientation pageOrientation)
+    {
+        double oldHeight = PageSize.ToDimensions(PageOrientation).Height;
+        double newHeight = pageSize.ToDimensions(pageOrientation).Height;
+        int moved = (int)Math.Round(Y + newHeight - oldHeight);
+        int lowest = FontSize + BodyLineDrop + BodyLineDepth;
+
+        PageSize = pageSize;
+        PageOrientation = pageOrientation;
+        Y = Math.Max(moved, Math.Min(Y, lowest));
+    }
+
+    #endregion
+
+    #endregion
+
     #region Properties, Indexers
 
     /// <summary>
@@ -30,7 +64,12 @@ public sealed class TextBasicsInput
     public int PageCount { get; set; } = 2;
 
     /// <summary>
-    /// Gets or sets the page size.
+    /// Gets or sets the page orientation. <see cref="ChangePage"/> changes it and moves the text with the page's top.
+    /// </summary>
+    public PdfPageOrientation PageOrientation { get; set; } = PdfPageOrientation.Portrait;
+
+    /// <summary>
+    /// Gets or sets the page size. <see cref="ChangePage"/> changes it and moves the text with the page's top.
     /// </summary>
     public PdfPageSize PageSize { get; set; } = PdfPageSize.A4;
 
