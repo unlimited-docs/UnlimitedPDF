@@ -420,14 +420,6 @@ public class PdfDocument
             throw new ArgumentOutOfRangeException(nameof(value), value, "The margin must be a finite number of points, zero or greater.");
     }
 
-    // Whether the next flow item is the first one after imported pages: it goes on a page the library adds, which takes
-    // the size and orientation in effect when that item is added (WR-045).
-    private bool FlowStartsAfterImport()
-    {
-        var last = _pageEntries.Count > 0 ? _pageEntries[_pageEntries.Count - 1] : null;
-        return last is { Builder: null } && last.FlowStart == Body.Items.Count;
-    }
-
     private static string Describe(IEnumerable<FlowItem> items)
     {
         var list = items.ToList();
@@ -843,6 +835,14 @@ public class PdfDocument
             }
         }
         return sb.ToString();
+    }
+
+    // Whether the next flow item is the first one after imported pages: it goes on a page the library adds, which takes
+    // the size and orientation in effect when that item is added (WR-045).
+    private bool FlowStartsAfterImport()
+    {
+        var last = _pageEntries.Count > 0 ? _pageEntries[_pageEntries.Count - 1] : null;
+        return last is { Builder: null } && last.FlowStart == Body.Items.Count;
     }
 
     // The geometry of a page from the document settings and the page settings, without Last-page settings, which may
