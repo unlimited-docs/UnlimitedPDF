@@ -227,12 +227,14 @@ public class PublicSurfaceTests
         var constructor = typeof(PdfDocument).GetConstructor(new[] { typeof(PdfPageSize), typeof(PdfPageOrientation) })!;
         var turned = typeof(PdfPageSizeExtensions).GetMethod(nameof(PdfPageSizeExtensions.ToDimensions), new[] { typeof(PdfPageSize), typeof(PdfPageOrientation) })!;
         var property = typeof(PdfDocument).GetProperty(nameof(PdfDocument.PageOrientation))!;
+        var option = typeof(PdfHtmlConvertOptions).GetProperty(nameof(PdfHtmlConvertOptions.PageOrientation))!;
         Assert.Equal("pageSize,pageOrientation", ParameterNames(constructor));
         Assert.All(constructor.GetParameters(), parameter => Assert.False(parameter.IsOptional));
         Assert.Equal("pageSize,pageOrientation", ParameterNames(turned));
         Assert.Equal(typeof(PdfPageOrientation), property.PropertyType);
+        Assert.Equal(typeof(PdfPageOrientation), option.PropertyType);
         Assert.Equal(new[] { "Portrait", "Landscape" }, Enum.GetNames(typeof(PdfPageOrientation)));
-        Assert.All(new MemberInfo[] { constructor, turned, property }, member =>
+        Assert.All(new MemberInfo[] { constructor, turned, property, option }, member =>
         {
             Assert.Equal("1.3.0", VersionOf(member));
             Assert.False(string.IsNullOrWhiteSpace(member.GetCustomAttribute<DescriptionAttribute>()?.Description));

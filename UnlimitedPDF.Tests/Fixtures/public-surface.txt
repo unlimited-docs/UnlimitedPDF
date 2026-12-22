@@ -241,6 +241,7 @@ sealed class UnlimitedPDF.PdfHtmlConvertOptions
   System.Double MarginLeft { public get; public set }
   System.Double MarginRight { public get; public set }
   System.Double MarginTop { public get; public set }
+  UnlimitedPDF.PdfPageOrientation PageOrientation { public get; public set }
   UnlimitedPDF.PdfPageSize PageSize { public get; public set }
   public .ctor()
 enum UnlimitedPDF.PdfHtmlErrorReason : Int32, System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
