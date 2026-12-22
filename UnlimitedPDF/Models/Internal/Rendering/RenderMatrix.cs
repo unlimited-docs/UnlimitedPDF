@@ -30,6 +30,17 @@ internal readonly record struct RenderMatrix(double A, double B, double C, doubl
         E * other.B + F * other.D + other.F);
 
     /// <summary>
+    /// Returns the transformation that undoes this one, or null when this one flattens the plane.
+    /// </summary>
+    public RenderMatrix? Inverse()
+    {
+        double det = A * D - B * C;
+        if (det == 0 || !double.IsFinite(det)) return null;
+        var inverse = new RenderMatrix(D / det, -B / det, -C / det, A / det, (C * F - D * E) / det, (B * E - A * F) / det);
+        return inverse.IsFinite() ? inverse : null;
+    }
+
+    /// <summary>
     /// Returns a translation by (<paramref name="x"/>, <paramref name="y"/>).
     /// </summary>
     public static RenderMatrix Translation(double x, double y) => new(1, 0, 0, 1, x, y);

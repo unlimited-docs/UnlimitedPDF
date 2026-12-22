@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using UnlimitedPDF.Demos.BlazorWasm.Samples;
 using UnlimitedPDF.Demos.BlazorWasm.Samples.Inputs;
 using UnlimitedPDF.Demos.BlazorWasm.Services;
@@ -145,6 +146,27 @@ public class BundledFontsTests
         Assert.Contains("foreach (var (script, font) in _bundled) _slots.TryAdd(script, font);", page, StringComparison.Ordinal);
         Assert.Contains("Loading the included fonts...", page, StringComparison.Ordinal);
 
+        // The Drawing demo loads only Noto Sans, for its glyph run, and says so when it fails rather than leaving the
+        // word out silently (D-027).
+        string drawing = DemosFile("Pages/Playground/Create/Drawing.razor");
+        Assert.Contains("role=\"status\">The included font couldn't be loaded, so the word drawn as a glyph run is left out. Reload the page to try again.</p>", drawing, StringComparison.Ordinal);
+        Assert.Contains("_fontMissing = font is null;", drawing, StringComparison.Ordinal);
+
+        // It fetches only the site's own picture and font, through site-relative paths, and uploads nothing (AC-28,
+        // D-027): its only services are the picture store and the site's HttpClient, used once each, and it names no
+        // address, makes no client of its own, and has no script calls, uploads, or markup that loads anything.
+        Assert.Equal(new[] { "@inject SampleImageStore ImageStore", "@inject HttpClient Http" },
+            drawing.Split('\n').Select(line => line.Trim()).Where(line => line.StartsWith("@inject", StringComparison.Ordinal)));
+        Assert.Equal(1, CountOf(drawing, "ImageStore."));
+        Assert.Equal(1, CountOf(drawing, "ImageStore.GetAsync(\"dock.jpg\")"));
+        Assert.Equal(1, CountOf(drawing, "BundledFonts.LoadAsync(Http, [FontScript.Latin])"));
+        Assert.Equal(2, Regex.Matches(drawing, @"\bHttp\b").Count); // the injection and the font loader
+        foreach (var request in new[] { "://", "HttpClient(", "[Inject]", "IJSRuntime", "JS.", "fetch(", "InputFile", "<img", "src=", "href=" })
+            Assert.DoesNotContain(request, drawing, StringComparison.Ordinal);
+        Assert.Contains("_http.GetByteArrayAsync($\"images/{fileName}\")", DemosFile("Services/SampleImageStore.cs"), StringComparison.Ordinal);
+        Assert.Contains("http.GetByteArrayAsync(\"fonts/\" + fileName)", DemosFile("Services/BundledFonts.cs"), StringComparison.Ordinal);
+        Assert.Contains("new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) }", DemosFile("Program.cs"), StringComparison.Ordinal);
+
         // Right-to-left documents waits for them too; HTML to PDF loads only the right-to-left fonts, and only for HTML
         // that has their letters.
         string rightToLeft = DemosFile("Pages/Playground/Languages/RightToLeftDocuments.razor");
@@ -157,7 +179,7 @@ public class BundledFontsTests
             .Where(path => File.ReadAllText(path).Contains("BundledFonts.LoadAsync", StringComparison.Ordinal))
             .Select(Path.GetFileName)
             .Order(StringComparer.Ordinal);
-        Assert.Equal(["FontsAndLanguages.razor", "HtmlToPdf.razor", "RightToLeftDocuments.razor"], callers);
+        Assert.Equal(["Drawing.razor", "FontsAndLanguages.razor", "HtmlToPdf.razor", "RightToLeftDocuments.razor"], callers);
 
         // Nothing else on the site names the font folder, so the first visit downloads no font. The demos' console
         // programs (Programs/) name font addresses only in their setup steps: text the code tab shows, never fetched.
@@ -209,6 +231,13 @@ public class BundledFontsTests
     #endregion
 
     #region Private Methods
+
+    private static int CountOf(string text, string value)
+    {
+        int count = 0;
+        for (int at = text.IndexOf(value, StringComparison.Ordinal); at >= 0; at = text.IndexOf(value, at + value.Length, StringComparison.Ordinal)) count++;
+        return count;
+    }
 
     private static string DemosFile(string relative) => File.ReadAllText(RepositoryFile("UnlimitedPDF.Demos.BlazorWasm/" + relative));
 

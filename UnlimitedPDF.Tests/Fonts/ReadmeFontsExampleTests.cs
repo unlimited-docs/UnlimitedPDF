@@ -112,7 +112,7 @@ public sealed class ReadmeFontsExampleTests : IDisposable
 
         Assert.Contains("PdfFont.FromFile(\"fonts/BrandSans-Regular.ttf\")", fonts, StringComparison.Ordinal);
         Assert.Contains("document.FindMissingCharacters(\"Thank you 🙏\", latin); // [\"🙏\"]", fonts, StringComparison.Ordinal);
-        foreach (string limit in new[] { "Right-to-left scripts other than Arabic, Hebrew, and Thaana", "Chinese, Japanese, and Korean are not supported", "Font collections (`.ttc`) and web fonts (WOFF, WOFF2) can't be loaded", "`@font-face` rules are ignored", "`unicode-bidi` is not supported" })
+        foreach (string limit in new[] { "Right-to-left scripts other than Arabic, Hebrew, and Thaana", "Chinese, Japanese, and Korean are not supported", "Web fonts (WOFF, WOFF2) can't be loaded", "one face of a font collection (`.ttc` or `.otc`)", "`@font-face` rules are ignored", "`unicode-bidi` is not supported" })
             Assert.Contains(limit, fonts, StringComparison.Ordinal);
 
         Assert.Contains("register your own", RepositoryDocs.GuideBody("html-to-pdf.md"), StringComparison.Ordinal);

@@ -89,6 +89,38 @@ public sealed class PdfImage
     }
 
     /// <summary>
+    /// Makes an image from raw pixels: four bytes per pixel (red, green, blue, alpha), row by row from the top-left
+    /// corner. The pixels are copied. Alpha is stored only when some pixel is not fully opaque.
+    /// </summary>
+    /// <param name="rgba">The pixels, <paramref name="width"/> x <paramref name="height"/> x 4 bytes.</param>
+    /// <param name="width">The width in pixels.</param>
+    /// <param name="height">The height in pixels.</param>
+    /// <param name="options">Options for this load, or null for the defaults; only the pixel limit applies.</param>
+    /// <returns>The image.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="rgba"/> is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="width"/> or <paramref name="height"/> is zero or
+    /// negative.</exception>
+    /// <exception cref="ArgumentException"><paramref name="rgba"/> does not hold exactly width x height x 4
+    /// bytes.</exception>
+    /// <exception cref="PdfImageException">The image is over the pixel limit.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Makes an image from raw RGBA pixels, four bytes per pixel, row by row from the top-left corner.")]
+    public static PdfImage FromPixels(byte[] rgba, int width, int height, PdfImageLoadOptions? options = null)
+    {
+        if (rgba is null) throw new ArgumentNullException(nameof(rgba));
+        if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width), width, "The width must be greater than zero.");
+        if (height <= 0) throw new ArgumentOutOfRangeException(nameof(height), height, "The height must be greater than zero.");
+
+        var settings = CaptureSettings(options);
+        ImageLimits.EnsureWithinLimit(width, height, settings.MaxPixels);
+        long expected = (long)width * height * 4;
+        if (rgba.LongLength != expected)
+            throw new ArgumentException(string.Format(CultureInfo.InvariantCulture, "The pixels hold {0:N0} bytes; a {1} x {2} image needs {3:N0} (four per pixel).", rgba.LongLength, width, height, expected), nameof(rgba));
+
+        return new PdfImage(RawPixels.Encode(rgba, width, height));
+    }
+
+    /// <summary>
     /// Loads an image from a stream, reading from its current position to the end. The stream is left open and
     /// does not need to be seekable.
     /// </summary>

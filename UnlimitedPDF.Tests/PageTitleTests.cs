@@ -147,9 +147,9 @@ public class PageTitleTests
         string fonts = Assert.Single(lines, l => l.StartsWith("- Fonts and languages:", StringComparison.Ordinal));
         string notSupported = Assert.Single(lines, l => l.StartsWith("- Not supported yet:", StringComparison.Ordinal));
 
-        foreach (string term in new[] { "`PdfFont`", "`.ttf`", "`.otf`", "variable fonts", "`PdfHtmlLoadOptions.Fonts`", "Latin, Greek, Cyrillic, Armenian, Georgian, Devanagari (Hindi), Bengali-Assamese, Gujarati, Gurmukhi (Punjabi), Odia, Kannada, Malayalam, Telugu, Tamil, Arabic (also Persian and Urdu), Hebrew, and Thaana (Dhivehi)", "`PdfDocument.TextDirection`", "HTML `dir`", "only the glyphs used", "`?`" })
+        foreach (string term in new[] { "`PdfFont`", "`.ttf`", "`.otf`", "`.ttc` or `.otc` collection", "variable fonts", "`PdfHtmlLoadOptions.Fonts`", "Latin, Greek, Cyrillic, Armenian, Georgian, Devanagari (Hindi), Bengali-Assamese, Gujarati, Gurmukhi (Punjabi), Odia, Kannada, Malayalam, Telugu, Tamil, Arabic (also Persian and Urdu), Hebrew, and Thaana (Dhivehi)", "`PdfDocument.TextDirection`", "HTML `dir`", "only the glyphs used", "`?`" })
             Assert.Contains(term, fonts, StringComparison.Ordinal);
-        foreach (string term in new[] { "right-to-left scripts other than Arabic, Hebrew, and Thaana", "Chinese, Japanese, and Korean", "`.ttc`", "WOFF", "encryption", "digital signatures", "PDF/A" })
+        foreach (string term in new[] { "right-to-left scripts other than Arabic, Hebrew, and Thaana", "Chinese, Japanese, and Korean", "WOFF", "encryption", "digital signatures", "PDF/A" })
             Assert.Contains(term, notSupported, StringComparison.Ordinal);
         Assert.DoesNotContain("custom fonts", notSupported, StringComparison.Ordinal);
     }
@@ -170,6 +170,17 @@ public class PageTitleTests
             Assert.Contains($"dotnet add package UnlimitedPDF --version {version}`", text, StringComparison.Ordinal);
             Assert.Contains($"<PackageReference Include=\"UnlimitedPDF\" Version=\"{version}\" />", text, StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public void Llms_txt_labels_the_drawing_api_with_the_version_that_brings_it()
+    {
+        // D-029: the site and readme reach readers before 1.3.0 is on NuGet, so the drawing API says which version has it.
+        var lines = DemosFile("wwwroot/llms.txt").Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        string drawing = Assert.Single(lines, l => l.StartsWith("- Drawing, from 1.3.0", StringComparison.Ordinal));
+
+        foreach (string term in new[] { "`PdfDocument.AddPage(width, height)`", "`PdfPage.Drawing`", "`PdfPage.GetDrawing(PdfDrawingOrigin.TopLeft)`", "glyph runs" })
+            Assert.Contains(term, drawing, StringComparison.Ordinal);
     }
 
     #endregion

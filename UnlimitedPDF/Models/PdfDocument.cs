@@ -4,6 +4,7 @@ public class PdfDocument
 {
     #region Fields and Constants
 
+    private readonly Dictionary<string, int> _drawingObjects = new(StringComparer.Ordinal);
     private readonly PdfHeader _fileHeader;
     private readonly Dictionary<string, int> _imageObjects = new(StringComparer.Ordinal);
     private readonly Dictionary<PdfFile, Dictionary<int, int>> _importedObjects = new();
@@ -19,9 +20,15 @@ public class PdfDocument
     private readonly FontList _fontFallback = new();
     private double _bodyMarginBottom;
     private double _bodyMarginTop;
+    private List<(string Key, PdfReadValue Value)>? _copiedInfo;
+    private byte[]? _copiedInfoBody;
+    private byte[]? _copiedMetadataBody;
+    private byte[]? _copiedMetadataStream;
     private PageEntry? _flowRoot;
-    private PdfPageSize? _flowRootSize;
+    private PageDimensions? _flowRootSize;
+    private bool _infoListed;
     private PdfRawObject? _infoObject;
+    private string? _language;
     private int _layoutVersion;
     private PagePlanner? _livePlanner;
     private string? _livePlannerStamp;
@@ -74,17 +81,22 @@ public class PdfDocument
     /// <returns>A <see cref="PdfPage"/> object to which content can be added.</returns>
     [AddedVersion("0.0.2")]
     [Description("Adds a new page to the PDF document and returns a page object for adding content.")]
-    public PdfPage AddPage()
-    {
-        var entry = CreatePageEntry(PageSize, pageNumber: _pageEntries.Count + 1, continuationIndex: 0);
-        entry.FlowStart = Body.Items.Count;
+    public PdfPage AddPage() => AddPage(PageDimensions.From(PageSize));
 
-        // Update the /Kids array in the /Pages object to include the new page.
-        _pages.Kids.Add(new PdfIndirectReference(objectNumber: entry.PageObject.ObjectNumber));
-        _pageEntries.Add(entry);
-
-        return entry.Builder!;
-    }
+    /// <summary>
+    /// Adds a new page of an exact size, whatever <see cref="PageSize"/> is, and returns a page object for adding
+    /// content. The page is an ordinary page: header and footer bands, margins, body flow, and page settings apply at
+    /// its own size, and pages a table or the flow continues onto from it keep that size (WR-044). When the body flow is
+    /// used, the page also acts as a page break.
+    /// </summary>
+    /// <param name="width">The page width, in points, from 3 to 14,400.</param>
+    /// <param name="height">The page height, in points, from 3 to 14,400.</param>
+    /// <returns>A <see cref="PdfPage"/> object to which content can be added.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="width"/> or <paramref name="height"/> is not a
+    /// finite number from 3 to 14,400.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Adds a new page of an exact size and returns a page object for adding content.")]
+    public PdfPage AddPage(double width, double height) => AddPage(PageDimensions.Exact(width, height));
 
     /// <summary>
     /// Adds the pages of an existing PDF that <paramref name="ranges"/> choose after the pages added so far, in the
@@ -290,7 +302,7 @@ public class PdfDocument
         foreach (int number in imported.PageNumbers)
         {
             var pageObject = byNumber[number];
-            var entry = new PageEntry(null, null, pageObject, PageSize) { FlowStart = Body.Items.Count };
+            var entry = new PageEntry(null, null, pageObject, PageDimensions.From(PageSize)) { FlowStart = Body.Items.Count };
             _pages.Kids.Add(new PdfIndirectReference(objectNumber: number));
             _pageEntries.Add(entry);
             entries.Add(entry);
@@ -316,7 +328,7 @@ public class PdfDocument
     /// </summary>
     internal void FlowItemAdding()
     {
-        if (_pageEntries.Count == 0 && _flowRootSize is null) _flowRootSize = PageSize;
+        if (_pageEntries.Count == 0 && _flowRootSize is null) _flowRootSize = PageDimensions.From(PageSize);
     }
 
     /// <summary>
@@ -346,7 +358,7 @@ public class PdfDocument
         try
         {
             _livePlanner.Advance(roots, Body.Items, Body.Items.Count, roots.Count - 1);
-            (page, value) = _livePlanner.Probe(Geometry(1, PageSize));
+            (page, value) = _livePlanner.Probe(Geometry(1, PageDimensions.From(PageSize)));
         }
         catch
         {
@@ -359,7 +371,7 @@ public class PdfDocument
         for (; _signedItems < Body.Items.Count; _signedItems++)
             Body.Items[_signedItems].MeasuredSignature = PagePlanner.Signature(Body.Items[_signedItems]);
 
-        _queries.Add(new RemainingQuery(Body.Items.Count, _pageEntries.Count, PageSize, page, value, SettingsSignature()));
+        _queries.Add(new RemainingQuery(Body.Items.Count, _pageEntries.Count, PageDimensions.From(PageSize), page, value, SettingsSignature()));
         return value;
     }
 
@@ -390,6 +402,18 @@ public class PdfDocument
         int pageNumber = root.Builder?.PageNumber ?? _pageEntries.IndexOf(root) + 1;
         var entry = CreatePageEntry(root.PageSize, pageNumber, continuationIndex: root.Chain.Count + 1);
         root.Chain.Add(entry);
+    }
+
+    private PdfPage AddPage(PageDimensions size)
+    {
+        var entry = CreatePageEntry(size, pageNumber: _pageEntries.Count + 1, continuationIndex: 0);
+        entry.FlowStart = Body.Items.Count;
+
+        // Update the /Kids array in the /Pages object to include the new page.
+        _pages.Kids.Add(new PdfIndirectReference(objectNumber: entry.PageObject.ObjectNumber));
+        _pageEntries.Add(entry);
+
+        return entry.Builder!;
     }
 
     private PdfPageSettings AddRule(PdfPageSettings rule)
@@ -494,7 +518,11 @@ public class PdfDocument
                 {
                     var sb = new StringBuilder();
                     PdfValueWriter.AppendDictionary(sb, entries, noReferences);
-                    _infoObject = AddRawObject(Encoding.ASCII.GetBytes(sb.ToString()));
+                    _copiedInfo = entries;
+                    _copiedInfoBody = Encoding.ASCII.GetBytes(sb.ToString());
+                    // An earlier save's object for the caller's properties is reused, so no copy of it is left behind.
+                    if (_infoObject is null) _infoObject = AddRawObject(_copiedInfoBody);
+                    else _infoObject.Body = _copiedInfoBody;
                 }
             }
 
@@ -513,7 +541,9 @@ public class PdfDocument
                     entries.Add(("Length", new PdfReadNumber(data.Length.ToString(CultureInfo.InvariantCulture), isInteger: true)));
                     var sb = new StringBuilder();
                     PdfValueWriter.AppendDictionary(sb, entries, noReferences);
-                    _metadataObject = AddRawObject(Encoding.ASCII.GetBytes(sb.ToString()), data);
+                    _copiedMetadataBody = Encoding.ASCII.GetBytes(sb.ToString());
+                    _copiedMetadataStream = data;
+                    _metadataObject = AddRawObject(_copiedMetadataBody, data);
                 }
             }
         }
@@ -532,7 +562,40 @@ public class PdfDocument
         _ => false,
     };
 
-    private PageEntry CreatePageEntry(PdfPageSize size, int pageNumber, int continuationIndex)
+    // A PDF date: D:YYYYMMDDHHmmSS and the offset from UTC as +HH'mm' or -HH'mm', or Z for UTC.
+    private static string InfoDate(DateTimeOffset date)
+    {
+        string text = "D:" + date.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
+        if (date.Offset == TimeSpan.Zero) return text + "Z";
+        var offset = date.Offset.Duration();
+        return text + (date.Offset < TimeSpan.Zero ? "-" : "+") + offset.Hours.ToString("00", CultureInfo.InvariantCulture) + "'" + offset.Minutes.ToString("00", CultureInfo.InvariantCulture) + "'";
+    }
+
+    // A text string: printable ASCII as it is, anything else as UTF-16BE with a byte order mark. Both are written
+    // as hex strings, so no caller character can end the string (A05).
+    private static byte[] InfoText(string text)
+    {
+        if (text.All(c => c >= 0x20 && c < 0x7F)) return Encoding.ASCII.GetBytes(text);
+        var bytes = new byte[2 + 2 * text.Length];
+        bytes[0] = 0xFE;
+        bytes[1] = 0xFF;
+        Encoding.BigEndianUnicode.GetBytes(text, 0, text.Length, bytes, 2);
+        return bytes;
+    }
+
+    private static bool IsAsciiLetter(char c) => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z';
+
+    // A BCP 47 tag in its general form: a primary language of 2 to 8 letters, then subtags of 1 to 8 letters or
+    // digits, joined by hyphens, at most 64 characters (the form, not the registry, is checked).
+    private static bool IsLanguageTag(string value)
+    {
+        if (value.Length == 0 || value.Length > 64) return false;
+        var subtags = value.Split('-');
+        if (subtags[0].Length is < 2 or > 8 || !subtags[0].All(IsAsciiLetter)) return false;
+        return subtags.Skip(1).All(s => s.Length is >= 1 and <= 8 && s.All(c => IsAsciiLetter(c) || c is >= '0' and <= '9'));
+    }
+
+    private PageEntry CreatePageEntry(PageDimensions size, int pageNumber, int continuationIndex)
     {
         // Determine object numbers for the new page and its content stream.
         int pageObjectNumber = _objects.Objects.Max(o => o.ObjectNumber) + 1;
@@ -556,7 +619,7 @@ public class PdfDocument
         _objects.AddObject(contentStream);
 
         // Keep the page so its dictionary can be rewritten at save (resources are only known then).
-        var builder = new PdfPage(contentStream, pageNumber, continuationIndex);
+        var builder = new PdfPage(contentStream, pageNumber, continuationIndex, size);
         return new PageEntry(builder, pageInternal, pageObject, size);
     }
 
@@ -564,13 +627,13 @@ public class PdfDocument
     // pages with HTML text also map their standard fonts (WR-038). A page must name each font its content uses: viewers
     // built on Apple's PDF engine (every browser on iPhone and iPad) skip text whose font isn't in the page's resources,
     // where desktop viewers quietly fall back to a default font (QF-26111305).
-    private PdfDictionary CreateResources(IReadOnlyList<PdfImageData> images, IReadOnlyCollection<StandardFont> fonts, IReadOnlyList<EmbeddedFace> faces)
+    private PdfDictionary CreateResources(IReadOnlyList<PdfImageData> images, IReadOnlyCollection<StandardFont> fonts, IReadOnlyList<EmbeddedFace> faces, DrawingResources? drawing)
     {
         var resources = new PdfDictionary();
-        if (images.Count > 0)
+        var drawn = drawing?.Entries ?? Array.Empty<(string Name, DrawingResource Resource)>();
+        foreach (var (category, value) in DrawingResources.Dictionaries(drawn, images, r => _drawingObjects[r.Key], i => _imageObjects[i.ContentKey]))
         {
-            var entries = images.Select((image, i) => $"/Im{i + 1} {new PdfIndirectReference(_imageObjects[image.ContentKey])}");
-            resources.AddEntry("XObject", $"<< {string.Join(" ", entries)} >>");
+            resources.AddEntry(category, value);
         }
 
         var fontEntries = new[] { $"/F1 {new PdfIndirectReference(objectNumber: 3)}" }
@@ -728,7 +791,7 @@ public class PdfDocument
 
     // The geometry of a page from the document settings and the page settings, without Last-page settings, which may
     // change content only (WR-030, WR-032).
-    private PageGeometry Geometry(int number, PdfPageSize size) => PageGeometry.Create(size, SettingsFor(number));
+    private PageGeometry Geometry(int number, PageDimensions size) => PageGeometry.Create(size, SettingsFor(number));
 
     private static string MaskKey(PdfImageData mask) => "mask:" + mask.ContentKey;
 
@@ -777,7 +840,7 @@ public class PdfDocument
 
         // Materialize the pages the plan needs: the library's first flow page, then continuation pages, root by root.
         if (NeedsFlowRoot() && _flowRoot is null)
-            _flowRoot = CreatePageEntry(_flowRootSize ?? PageSize, pageNumber: 1, continuationIndex: 0);
+            _flowRoot = CreatePageEntry(_flowRootSize ?? PageDimensions.From(PageSize), pageNumber: 1, continuationIndex: 0);
         var rootEntries = (_flowRoot is not null ? new[] { _flowRoot } : Array.Empty<PageEntry>()).Concat(_pageEntries).ToList();
         int[] used = new int[rootEntries.Count];
         foreach (var page in planned) used[page.RootIndex] = Math.Max(used[page.RootIndex], page.ChainIndex + 1);
@@ -795,7 +858,9 @@ public class PdfDocument
             unused.AddRange(root.Chain.Skip(chain));
         }
 
-        // Imported pages keep the content they were copied with (WR-036).
+        // Imported pages keep the content they were copied with (WR-036). The pages share one glyph map per caller
+        // font, so a glyph reads back the same on every page.
+        _embeddedFonts.StartSave();
         var contents = new PdfPageContent?[visible.Count];
         var sinks = new PageDrawSink?[visible.Count];
         for (int i = 0; i < visible.Count; i++)
@@ -843,6 +908,15 @@ public class PdfDocument
         // Caller fonts: one set of objects per face, holding the glyphs every page of this save draws (WR-039).
         RegisterEmbeddedFonts(sinks);
 
+        // Drawing surface resources: each distinct graphics state, shading, pattern, and mask is stored once (WR-043).
+        foreach (var sink in sinks)
+        {
+            foreach (var (_, resource) in sink?.Drawing.Entries ?? Array.Empty<(string, DrawingResource)>())
+            {
+                RegisterDrawing(resource);
+            }
+        }
+
         // Where each element id first appears, for links that jump to it (WR-038).
         var targets = new Dictionary<string, (int PageObject, double X, double Y)>(StringComparer.Ordinal);
         for (int i = 0; i < visible.Count; i++)
@@ -859,7 +933,7 @@ public class PdfDocument
             var entry = visible[i];
             if (entry.Builder is null || contents[i] is not { } content) continue;
             entry.Builder.CommitContent(content.Data, CompressStreams);
-            entry.Page!.Resources = CreateResources(content.Images, sinks[i]?.Fonts ?? Array.Empty<StandardFont>(), sinks[i]?.Faces ?? Array.Empty<EmbeddedFace>());
+            entry.Page!.Resources = CreateResources(content.Images, sinks[i]?.Fonts ?? Array.Empty<StandardFont>(), sinks[i]?.Faces ?? Array.Empty<EmbeddedFace>(), sinks[i]?.Drawing);
             entry.Page.Annots = sinks[i] is { Links.Count: > 0 } sink
                 ? LinkAnnotations.Syntax(sink.Links, id => targets.TryGetValue(id, out var target) ? target : null)
                 : null;
@@ -875,8 +949,8 @@ public class PdfDocument
             entry.PageObject.Content = entry.Page.ToString();
         }
 
-        // The other streams the library writes itself, the ToUnicode maps and the streams the page importer added,
-        // follow this save's CompressStreams too; copied streams are never touched (WR-042).
+        // The other streams the library writes itself, the ToUnicode maps, the streams the page importer added, and the
+        // drawing surface's groups and patterns, follow this save's CompressStreams too; copied streams are never touched (WR-042).
         foreach (var obj in _objects.Objects)
         {
             if (obj is PdfRawObject raw) raw.ApplyCompression(CompressStreams);
@@ -946,7 +1020,17 @@ public class PdfDocument
                 .Select(file => (file.Source, (IReadOnlyDictionary<int, int>)_importedObjects[file])));
         }
         CopyMetadata();
-        if (_metadataObject is not null) catalog.Metadata = new PdfIndirectReference(objectNumber: _metadataObject.ObjectNumber);
+        bool callerInfo = WriteInfo();
+        if (_metadataObject is not null)
+        {
+            // Copied XMP would contradict the caller's properties in readers that prefer it, so it is written only
+            // while the caller sets none (A-03); its object stays, emptied, so object numbers do not change.
+            _metadataObject.Body = callerInfo ? Encoding.ASCII.GetBytes("null") : _copiedMetadataBody!;
+            _metadataObject.StreamData = callerInfo ? null : _copiedMetadataStream;
+            if (!callerInfo) catalog.Metadata = new PdfIndirectReference(objectNumber: _metadataObject.ObjectNumber);
+        }
+        catalog.Language = _language;
+        catalog.DisplayDocTitle = Title is not null;
         _objects.Objects.First(o => o.ObjectNumber == 1).Content = catalog.ToString();
     }
 
@@ -956,20 +1040,55 @@ public class PdfDocument
             yield return char.IsSurrogatePair(text, i) ? char.ConvertToUtf32(text, i) : text[i];
     }
 
-    // Writes each caller font the save draws with: its glyphs from every page (the first text recorded for a glyph is
+    // Stores a drawing resource once per document, with the resources and images it refers to (WR-043). Its object
+    // number is taken before it writes itself, so resources that refer to each other get numbers in a stable order.
+    private int RegisterDrawing(DrawingResource resource)
+    {
+        if (_drawingObjects.TryGetValue(resource.Key, out int known)) return known;
+
+        int number = _objects.Objects.Max(o => o.ObjectNumber) + 1;
+        var placeholder = new PdfObject(number, string.Empty);
+        _objects.AddObject(placeholder);
+        _drawingObjects[resource.Key] = number;
+
+        var writer = new DrawingObjectWriter(
+            RegisterDrawing,
+            image =>
+            {
+                RegisterImage(image);
+                return _imageObjects[image.ContentKey];
+            });
+        (string Dictionary, byte[]? Stream) written;
+        try
+        {
+            written = resource.Write(writer);
+        }
+        catch
+        {
+            // Nothing half-registered stays behind: the resource and every object, resource, and image numbered after
+            // it were added by this call, so they all go and the numbers stay contiguous (A08).
+            _objects.Objects.RemoveAll(o => o.ObjectNumber >= number);
+            foreach (var key in _drawingObjects.Where(entry => entry.Value >= number).Select(entry => entry.Key).ToList()) _drawingObjects.Remove(key);
+            foreach (var key in _imageObjects.Where(entry => entry.Value >= number).Select(entry => entry.Key).ToList()) _imageObjects.Remove(key);
+            throw;
+        }
+        var (dictionary, stream) = written;
+        int index = _objects.Objects.IndexOf(placeholder);
+        if (stream is null) placeholder.Content = dictionary;
+        // The entries between the brackets; the length and filter are added after them.
+        else _objects.Objects[index] = PdfRawObject.LibraryStream(number, stream, dictionary.Substring(2, dictionary.Length - 4));
+        return number;
+    }
+
+    // Writes each caller font the save draws with: its glyphs from every page (the first text drawn for a glyph is
     // kept), and its five objects, appended after every existing object at the first save that uses the face and
     // rewritten by later saves (WR-039, WR-002).
     private void RegisterEmbeddedFonts(IReadOnlyList<PageDrawSink?> sinks)
     {
         foreach (var face in _embeddedFonts.Faces)
         {
-            var used = new SortedDictionary<int, string>();
-            foreach (var sink in sinks)
-            {
-                if (sink is null || !sink.Faces.Contains(face)) continue;
-                foreach (var (glyph, text) in sink.GlyphsOf(face))
-                    if (!used.ContainsKey(glyph)) used[glyph] = text;
-            }
+            if (!sinks.Any(sink => sink is not null && sink.Faces.Contains(face))) continue;
+            var used = new SortedDictionary<int, string>(_embeddedFonts.Glyphs(face));
             if (used.Count == 0) continue;
 
             if (face.Objects is null)
@@ -1036,7 +1155,7 @@ public class PdfDocument
     private List<PlanRoot> Roots()
     {
         var roots = new List<PlanRoot>(_pageEntries.Count + 1);
-        if (NeedsFlowRoot()) roots.Add(new PlanRoot(null, _flowRoot?.PageSize ?? _flowRootSize ?? PageSize, Array.Empty<PdfTable>(), 0));
+        if (NeedsFlowRoot()) roots.Add(new PlanRoot(null, _flowRoot?.PageSize ?? _flowRootSize ?? PageDimensions.From(PageSize), Array.Empty<PdfTable>(), 0));
         foreach (var entry in _pageEntries)
         {
             roots.Add(entry.Builder is { } builder
@@ -1124,9 +1243,46 @@ public class PdfDocument
         string.Join(",", _rules.Select(rule => rule.LayoutSignature)));
 
     // The trailer dictionary: the catalog, the size, and the copied document information when there is one (WR-040).
-    private string Trailer(int size) => _infoObject is null
+    private string Trailer(int size) => _infoObject is null || !_infoListed
         ? $"<< /Root 1 0 R /Size {size} >>"
         : $"<< /Root 1 0 R /Size {size} /Info {_infoObject.ObjectNumber} 0 R >>";
+
+    // Writes /Info for this save: the copied entries with each property the caller set in place of the copied one
+    // (A-03). With no property set, the copied dictionary is written as it was copied and a document without a
+    // metadata source gets no /Info, as before. Returns whether the caller set any property.
+    private bool WriteInfo()
+    {
+        var own = new List<(string Key, PdfReadValue Value)>();
+        void Add(string key, string? text)
+        {
+            if (text is not null) own.Add((key, new PdfReadString(InfoText(text))));
+        }
+        Add("Title", Title);
+        Add("Author", Author);
+        Add("Subject", Subject);
+        Add("Keywords", Keywords);
+        Add("Creator", Creator);
+        if (CreationDate is { } created) own.Add(("CreationDate", new PdfReadString(Encoding.ASCII.GetBytes(InfoDate(created)))));
+        if (ModificationDate is { } modified) own.Add(("ModDate", new PdfReadString(Encoding.ASCII.GetBytes(InfoDate(modified)))));
+
+        if (own.Count == 0)
+        {
+            // An object an earlier save wrote keeps its number; with nothing to say it is left out of the trailer.
+            if (_infoObject is not null) _infoObject.Body = _copiedInfoBody ?? Encoding.ASCII.GetBytes("<< >>");
+            _infoListed = _copiedInfoBody is not null;
+            return false;
+        }
+
+        var keys = new HashSet<string>(own.Select(entry => entry.Key), StringComparer.Ordinal);
+        var entries = (_copiedInfo ?? new List<(string Key, PdfReadValue Value)>()).Where(entry => !keys.Contains(entry.Key)).Concat(own).ToList();
+        var sb = new StringBuilder();
+        PdfValueWriter.AppendDictionary(sb, entries, _ => null);
+        byte[] body = Encoding.ASCII.GetBytes(sb.ToString());
+        if (_infoObject is null) _infoObject = AddRawObject(body);
+        else _infoObject.Body = body;
+        _infoListed = true;
+        return true;
+    }
 
     private void WriteToStream(Stream stream)
     {
@@ -1287,6 +1443,76 @@ public class PdfDocument
     #endregion
 
     #region Properties, Indexers
+
+    /// <summary>
+    /// Gets or sets the document's author (<c>/Author</c>), or null to write none. Text in any script is kept.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets or sets the document's author, or null to write none.")]
+    public string? Author { get; set; }
+
+    /// <summary>
+    /// Gets or sets the date the document was created (<c>/CreationDate</c>), with its offset from UTC, or null to
+    /// write none.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets or sets the date the document was created, or null to write none.")]
+    public DateTimeOffset? CreationDate { get; set; }
+
+    /// <summary>
+    /// Gets or sets the application that made the document's content (<c>/Creator</c>), or null to write none.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets or sets the application that made the document's content, or null to write none.")]
+    public string? Creator { get; set; }
+
+    /// <summary>
+    /// Gets or sets the document's keywords (<c>/Keywords</c>), or null to write none.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets or sets the document's keywords, or null to write none.")]
+    public string? Keywords { get; set; }
+
+    /// <summary>
+    /// Gets or sets the document's language as a BCP 47 tag such as <c>en-US</c>, <c>hi</c>, or <c>ar-EG</c>
+    /// (<c>/Lang</c>), which screen readers and text-to-speech use, or null to write none.
+    /// </summary>
+    /// <exception cref="ArgumentException">The value is not a BCP 47 language tag.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Gets or sets the document's language as a BCP 47 tag, or null to write none.")]
+    public string? Language
+    {
+        get => _language;
+        set
+        {
+            if (value is not null && !IsLanguageTag(value))
+                throw new ArgumentException($"\"{value}\" is not a BCP 47 language tag, such as en-US, hi, or ar-EG.", nameof(value));
+            _language = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets the date the document was last changed (<c>/ModDate</c>), with its offset from UTC, or null to
+    /// write none.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets or sets the date the document was last changed, or null to write none.")]
+    public DateTimeOffset? ModificationDate { get; set; }
+
+    /// <summary>
+    /// Gets or sets the document's subject (<c>/Subject</c>), or null to write none.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets or sets the document's subject, or null to write none.")]
+    public string? Subject { get; set; }
+
+    /// <summary>
+    /// Gets or sets the document's title (<c>/Title</c>), or null to write none. When set, viewers are asked to show it
+    /// in place of the file name (<c>/DisplayDocTitle</c>). Text in any script is kept.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets or sets the document's title, or null to write none.")]
+    public string? Title { get; set; }
 
     /// <summary>
     /// Gets the body flow: content that stacks below the previous item and continues on new pages the library adds
@@ -1496,7 +1722,7 @@ public class PdfDocument
     /// also lists its continuation pages in order and records where the body flow starts on it. An imported page has
     /// no builder or dictionary: its object is the copied page, and its size is the one flow pages after it get.
     /// </summary>
-    private sealed record PageEntry(PdfPage? Builder, PdfPageDictionary? Page, PdfObject PageObject, PdfPageSize PageSize)
+    private sealed record PageEntry(PdfPage? Builder, PdfPageDictionary? Page, PdfObject PageObject, PageDimensions PageSize)
     {
         public List<PageEntry> Chain { get; } = new();
 

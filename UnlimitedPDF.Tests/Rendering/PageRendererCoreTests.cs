@@ -111,9 +111,8 @@ public class PageRendererCoreTests
 
     [Theory]
     [InlineData("0 0 m 1 1 l 2 2 zz S", "zz")]
-    [InlineData("/Gs1 gs 0 0 1 1 re f", "gs")]
-    [InlineData("/P1 sh", "sh")]
-    [InlineData("/Cs1 cs 0 0 1 1 re f", "cs")]
+    [InlineData("0 0 1 1 re f BX EX", "BX")]
+    [InlineData("1 0 0 1 0 0 d0", "d0")]
     public void Operators_it_does_not_draw_leave_the_page_undrawn_with_the_reason(string content, string op)
     {
         var page = RenderTestFiles.RenderFirst(RenderTestFiles.OnePage(content));

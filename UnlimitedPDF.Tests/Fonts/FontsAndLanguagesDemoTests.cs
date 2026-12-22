@@ -267,7 +267,6 @@ public class FontsAndLanguagesDemoTests
     }
 
     [Theory]
-    [InlineData("ttcf")]
     [InlineData("wOFF")]
     [InlineData("wOF2")]
     public void Collections_and_web_fonts_get_the_format_message(string signature)
@@ -279,7 +278,7 @@ public class FontsAndLanguagesDemoTests
 
         Assert.Null(result.Font);
         Assert.Equal(UploadedFontLoader.Message(PdfFontErrorReason.UnsupportedFormat), result.Error);
-        Assert.Contains(".ttc", result.Error!);
+        Assert.Contains("WOFF", result.Error!);
         Assert.False(result.CanAssertRights);
     }
 

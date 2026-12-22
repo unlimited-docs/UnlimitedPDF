@@ -157,7 +157,9 @@ public class PdfImageLoadingTests
 
         Assert.All(methods, method =>
         {
-            Assert.Equal("1.0.0", method.GetCustomAttribute<AddedVersionAttribute>()?.Version);
+            // FromPixels came with the drawing surface (WR-043); the rest shipped with images.
+            string expected = method.Name == nameof(PdfImage.FromPixels) ? "1.3.0" : "1.0.0";
+            Assert.Equal(expected, method.GetCustomAttribute<AddedVersionAttribute>()?.Version);
             Assert.False(string.IsNullOrWhiteSpace(method.GetCustomAttribute<DescriptionAttribute>()?.Description));
         });
     }

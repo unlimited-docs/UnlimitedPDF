@@ -12,9 +12,6 @@ internal sealed class PageDrawSink
 
     private readonly SortedSet<StandardFont> _fonts = new();
     private readonly List<EmbeddedFace> _faces = new();
-    // Per face, the glyphs the page draws and the first text recorded for each. The order does not matter: the save
-    // merges every page's glyphs into one sorted map per face.
-    private readonly Dictionary<EmbeddedFace, Dictionary<int, string>> _faceGlyphs = new(ReferenceEqualityComparer.Instance);
 
     #endregion
 
@@ -36,24 +33,21 @@ internal sealed class PageDrawSink
 
     #region Public Methods
 
-    /// <summary>    /// Records that the page draws with a caller font and returns the page's glyphs for it, so a run looks the face up
-    /// once and records each of its glyphs with <c>TryAdd(glyph, text)</c>, which keeps the first text recorded for a
-    /// glyph. Call it only for a run with glyphs: the face counts as used from the first call.
+    /// <summary>
+    /// Records that the page draws with a caller font and returns the save's glyphs for it, from every page drawn so
+    /// far, so a run looks the face up once and records each of its glyphs with <c>TryAdd(glyph, text)</c>, which keeps
+    /// the first text recorded for a glyph. Call it only for a run with glyphs: the face counts as used from the first
+    /// call.
     /// </summary>
     /// <param name="font">The caller font.</param>
     /// <param name="resourceName">The font's resource name without the slash, for example "E1".</param>
-    /// <returns>The glyphs the page draws with the font and the text each stands for.</returns>
+    /// <returns>The glyphs the save draws with the font and the text each stands for.</returns>
     public Dictionary<int, string> FaceGlyphs(PdfFont font, out string resourceName)
     {
         var face = EmbeddedFonts.Face(font);
-        if (!_faceGlyphs.TryGetValue(face, out var glyphs))
-        {
-            glyphs = new Dictionary<int, string>();
-            _faceGlyphs[face] = glyphs;
-            _faces.Add(face);
-        }
+        if (!_faces.Contains(face)) _faces.Add(face);
         resourceName = face.ResourceName;
-        return glyphs;
+        return EmbeddedFonts.Glyphs(face);
     }
 
     /// <summary>
@@ -67,11 +61,8 @@ internal sealed class PageDrawSink
         return StandardFontObject.ResourceName(font);
     }
 
-    /// <summary>    /// Returns the glyphs the page draws with a face and the text each stands for, in no particular order.
-    /// </summary>
-    public IReadOnlyDictionary<int, string> GlyphsOf(EmbeddedFace face) => _faceGlyphs[face];
-
-    /// <summary>    /// Records a character the page draws as '?' because no font has it, with the text that holds it (D-015).
+    /// <summary>
+    /// Records a character the page draws as '?' because no font has it, with the text that holds it (D-015).
     /// </summary>
     public void RecordMissing(string character, string text) => MissingCharacters.Add((character, text));
 
@@ -82,7 +73,12 @@ internal sealed class PageDrawSink
     #region Properties, Indexers
 
     /// <summary>
-    /// Gets the standard fonts the page uses, in resource-name order.
+    /// Gets the drawing resources (graphics states, shadings, patterns) the page names (WR-043).
+    /// </summary>
+    public DrawingResources Drawing { get; } = new();
+
+    /// <summary>
+    /// Gets the document's caller-font faces, shared by every page, which give each face its resource name.
     /// </summary>
     public EmbeddedFonts EmbeddedFonts { get; }
 
@@ -91,6 +87,9 @@ internal sealed class PageDrawSink
     /// </summary>
     public IReadOnlyList<EmbeddedFace> Faces => _faces;
 
+    /// <summary>
+    /// Gets the standard fonts the page uses, in resource-name order.
+    /// </summary>
     public IReadOnlyCollection<StandardFont> Fonts => _fonts;
 
     /// <summary>

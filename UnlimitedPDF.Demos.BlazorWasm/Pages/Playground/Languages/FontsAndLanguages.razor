@@ -81,7 +81,7 @@
 
         <CollapsibleSection Title="Before you use your own fonts" InitiallyOpen="false">
             <ul class="field-hint prerequisites">
-                <li>A <code>.ttf</code> or <code>.otf</code> font with TrueType or CFF outlines that has the letters of each script you write: one font per script, or one that covers them all. Font collections (<code>.ttc</code>) and web fonts (WOFF, WOFF2) can't be loaded.</li>
+                <li>A <code>.ttf</code> or <code>.otf</code> font with TrueType or CFF outlines that has the letters of each script you write: one font per script, or one that covers them all. From a font collection (<code>.ttc</code> or <code>.otc</code>), the first face is loaded. Web fonts (WOFF, WOFF2) can't be loaded.</li>
                 <li>The right to embed the font in a PDF. Check its license; a font whose license forbids embedding fails to load unless you set <code>IgnoreEmbeddingRestrictions</code> in <code>PdfFontLoadOptions</code>.</li>
                 <li>Load each font once with <code>PdfFont.FromFile</code>, <code>FromStream</code>, or <code>FromBytes</code>, and ship the file with your app. Pass it to a text call, or add it to <code>document.FontFallback</code> for characters the call's font doesn't have.</li>
                 <li>For HTML, register each font in <code>PdfHtmlLoadOptions.Fonts</code> under the family name your CSS uses.</li>

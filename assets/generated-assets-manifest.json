@@ -360,6 +360,16 @@
       "capturedOn": "2026-11-18"
     },
     {
+      "path": "originals/readme/drawing.png",
+      "purpose": "Readme screenshot for \"Drawing (drawing.pdf)\": the PDF the docs/guides/drawing.md and nuget/README.md example writes, rendered by the operating system's built-in PDF renderer",
+      "width": 832,
+      "height": 659,
+      "bytes": 41115,
+      "sha256": "d842b212b4ecad9055ffd3dc61516045c73f48696016c26b9ae09f3eb5dec0c1",
+      "capturedFrom": "nuget/README.md \"Drawing\" example",
+      "capturedOn": "2026-12-14"
+    },
+    {
       "path": "originals/readme/html-to-pdf.png",
       "purpose": "Readme screenshot for \"HTML to PDF (invoice.pdf)\": the PDF the README.md and nuget/README.md example writes, as the browser PDF viewer draws it",
       "width": 832,
@@ -451,7 +461,7 @@
     },
     {
       "path": "originals/gallery/right-to-left.png",
-      "purpose": "Right-to-left documents (Arabic) card picture: first page of the PDF the demo generates with its default input, rendered by the Windows built-in PDF renderer (Windows.Data.Pdf) at the gallery originals' size",
+      "purpose": "Right-to-left documents (Arabic) card picture: first page of the PDF the demo generates with its default input, rendered by the operating system's built-in PDF renderer at the gallery originals' size",
       "width": 1479,
       "height": 2092,
       "bytes": 82594,
@@ -468,6 +478,16 @@
       "sha256": "6b66046f49e6d6644773d0c84f2474baefe1d859b77da3a9c83c57093b6a8915",
       "capturedFrom": "playground/html/html-to-pdf",
       "capturedOn": "2026-11-17"
+    },
+    {
+      "path": "originals/gallery/drawing.png",
+      "purpose": "Drawing card picture: first page of the PDF the demo generates with its default input, rendered by the operating system's built-in PDF renderer",
+      "width": 1479,
+      "height": 1143,
+      "bytes": 120544,
+      "sha256": "0884026677f1eae88f20006dc4466b2f44f725c6cc5ff93f76a6f184fbcc573d",
+      "capturedFrom": "playground/create/drawing",
+      "capturedOn": "2026-12-14"
     },
     {
       "path": "originals/gallery/images.png",

@@ -103,6 +103,22 @@ public class PageRendererEmbeddedFontTests
     }
 
     [Fact]
+    public void A_font_collection_in_place_of_a_font_program_leaves_the_page_undrawn()
+    {
+        // The library writes one face per font program; a visitor's file with a whole collection there is not drawn,
+        // as before collections could be loaded (review R-C06).
+        var builder = new TestFontBuilder();
+        builder.Map('A', builder.AddGlyph(600, TestFontBuilder.Box(0, 0, 100, 100)));
+        byte[] single = builder.Build();
+
+        Assert.True(RenderTestFiles.RenderFirst(WithProgram(single)).IsDrawn);
+        var page = RenderTestFiles.RenderFirst(WithProgram(FontCollectionBuilder.Build(single, single)));
+
+        Assert.False(page.IsDrawn);
+        Assert.Contains("kind of font", page.Reason);
+    }
+
+    [Fact]
     public void A_damaged_font_program_leaves_the_page_undrawn()
     {
         var builder = new TestFontBuilder();
@@ -244,7 +260,7 @@ public class PageRendererEmbeddedFontTests
     public void Actual_text_over_two_shows_is_placed_once()
     {
         byte[] pdf = EditContent(SavePlain(BoxFont(), "A", 0, 0, 10), content =>
-            Regex.Replace(content, @"(<[0-9A-Fa-f]+> Tj)", "/Span << /ActualText <FEFF0058> >> BDC $1 $1 EMC"));
+            Regex.Replace(content, @"(\[<[0-9A-Fa-f]+>\] TJ)", "/Span << /ActualText <FEFF0058> >> BDC $1 $1 EMC"));
 
         var page = RenderTestFiles.RenderFirst(pdf);
 
@@ -283,7 +299,7 @@ public class PageRendererEmbeddedFontTests
     public void The_outermost_actual_text_gives_the_text_of_nested_spans()
     {
         byte[] pdf = EditContent(SavePlain(BoxFont(), "A", 0, 0, 10), content =>
-            Regex.Replace(content, @"(<[0-9A-Fa-f]+> Tj)", "/Span << /ActualText <FEFF0058> >> BDC /Span << /ActualText <FEFF0059> >> BDC $1 EMC EMC"));
+            Regex.Replace(content, @"(\[<[0-9A-Fa-f]+>\] TJ)", "/Span << /ActualText <FEFF0058> >> BDC /Span << /ActualText <FEFF0059> >> BDC $1 EMC EMC"));
 
         var page = RenderTestFiles.RenderFirst(pdf);
 
@@ -323,6 +339,18 @@ public class PageRendererEmbeddedFontTests
         int number => TestFontBuilder.CharstringNumber(number),
         _ => throw new ArgumentException("Unexpected part."),
     }).ToArray();
+
+    // A page that shows glyph 1 of a Type0 font whose program is the given bytes, stored plain.
+    private static byte[] WithProgram(byte[] program) => new RawPdfBuilder()
+        .AddObject(1, "<< /Type /Catalog /Pages 2 0 R >>")
+        .AddObject(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+        .AddObject(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << /Font << /E1 4 0 R >> >> /Contents 8 0 R >>")
+        .AddObject(4, "<< /Type /Font /Subtype /Type0 /BaseFont /T /Encoding /Identity-H /DescendantFonts [5 0 R] >>")
+        .AddObject(5, "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /T /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 6 0 R /CIDToGIDMap /Identity /W [1 [600]] >>")
+        .AddObject(6, "<< /Type /FontDescriptor /FontName /T /Flags 4 /FontBBox [0 0 100 100] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 7 0 R >>")
+        .AddStream(7, $"/Length1 {program.Length}", program)
+        .AddStream(8, string.Empty, Encoding.ASCII.GetBytes("BT /E1 10 Tf 10 10 Td <0001> Tj ET"))
+        .ToBytes();
 
     private static PdfFont BoxFont()
     {

@@ -12,16 +12,22 @@ public class PdfPage
     private readonly List<object> _contentElements = new();
     private readonly PdfPageContentStream _contentStream;
     private readonly int _pageNumber;
+    private PdfPageDrawing? _drawing;
 
     #endregion
 
     #region Constructors and Finalizers
 
-    internal PdfPage(PdfPageContentStream contentStream, int pageNumber = 1, int continuationIndex = 0)
+    /// <summary>
+    /// Creates a page that writes its content to <paramref name="contentStream"/>, at <paramref name="size"/> or, when
+    /// that is null, at the size of A4.
+    /// </summary>
+    internal PdfPage(PdfPageContentStream contentStream, int pageNumber = 1, int continuationIndex = 0, PageDimensions? size = null)
     {
         _contentStream = contentStream;
         _pageNumber = pageNumber;
         ContinuationIndex = continuationIndex;
+        Size = size ?? PageDimensions.From(PdfPageSize.A4);
     }
 
     #endregion
@@ -198,9 +204,26 @@ public class PdfPage
     public void AddText(string text, PdfFont font, double x, double y, PdfTextOptions options, double fontSize = 12) =>
         AddTextElement(text, font ?? throw new ArgumentNullException(nameof(font)), x, y, fontSize, options ?? throw new ArgumentNullException(nameof(options)));
 
+    /// <summary>
+    /// Returns a new drawing surface for this page that measures from <paramref name="origin"/> (WR-043). Each call
+    /// returns a surface with its own save stack, transform, and clips; every surface draws in call order with the
+    /// page's other content.
+    /// </summary>
+    /// <param name="origin">Where the surface measures from.</param>
+    /// <returns>The drawing surface.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="origin"/> is not a defined value.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Returns a new drawing surface for this page that measures from the given origin.")]
+    public PdfPageDrawing GetDrawing(PdfDrawingOrigin origin) => new(this, origin, Size.Height);
+
     #endregion
 
     #region Internal Methods
+
+    /// <summary>
+    /// Adds a drawing surface call as a page element, drawn in call order (WR-015).
+    /// </summary>
+    internal void AddDrawingCommand(DrawingCommand command) => _contentElements.Add(command);
 
     /// <summary>
     /// Compiles the content elements into content stream bytes without changing the page, drawing every table whole
@@ -211,8 +234,20 @@ public class PdfPage
     /// Adds glyphs of a caller font at a page position, each with the text it stands for (the drawing step of WR-039;
     /// the text pipeline chooses the glyphs).
     /// </summary>
-    internal void AddGlyphs(PdfFont font, IReadOnlyList<(int Glyph, string Text)> glyphs, double x, double y, double fontSize = 12) =>
-        _contentElements.Add(new PdfGlyphRunElement(font, glyphs, x, y, fontSize));
+    internal void AddGlyphs(PdfFont font, IReadOnlyList<(int Glyph, string Text)> glyphs, double x, double y, double fontSize = 12)
+    {
+        // Each glyph is its own cluster, advancing by its width in the font (the public glyph run path, AC-11).
+        var clusters = new int[glyphs.Count];
+        var text = new StringBuilder();
+        for (int i = 0; i < glyphs.Count; i++)
+        {
+            clusters[i] = text.Length;
+            text.Append(glyphs[i].Text);
+        }
+        double scale = fontSize / font.Font.UnitsPerEm;
+        var run = new PdfGlyphRun(glyphs.Select(g => g.Glyph), glyphs.Select(g => font.Instance.Advance(g.Glyph) * scale), text.ToString(), clusters);
+        Drawing.DrawGlyphs(font, fontSize, run, x, y, PdfColor.Black);
+    }
 
     private void AddTextElement(string text, PdfFont? font, double x, double y, double fontSize, PdfTextOptions options)
     {
@@ -251,22 +286,9 @@ public class PdfPage
         EmbeddedFonts? fonts = null)
     {
         var sb = new StringBuilder();
-        var images = new List<PdfImageData>();
-        var names = new Dictionary<string, string>(StringComparer.Ordinal);
-
         // Identical images, on the page or in its tables, share one resource name and so one stored object.
-        string NameFor(PdfImageData image)
-        {
-            if (!names.TryGetValue(image.ContentKey, out var name))
-            {
-                images.Add(image);
-                name = $"/Im{images.Count}";
-                names[image.ContentKey] = name;
-            }
-            return name;
-        }
-
-        var sink = new PageDrawSink(NameFor, fonts);
+        var images = new ImageNames();
+        var sink = new PageDrawSink(images.Name, fonts);
         foreach (var (carriedTable, part) in carriedParts)
         {
             sb.Append(PdfTableRenderer.RenderPart(carriedTable, plans![carriedTable], part, sink));
@@ -289,17 +311,16 @@ public class PdfPage
             }
             else if (element is PdfImageElement image)
             {
-                sb.AppendLine(image.ToContent(NameFor(image.Image)));
+                sb.AppendLine(image.ToContent(images.Name(image.Image)));
             }
             else if (element is PdfTextElement text)
             {
                 text.ToContent(sb, sink);
                 sb.AppendLine();
             }
-            else if (element is PdfGlyphRunElement run)
+            else if (element is DrawingCommand command)
             {
-                run.ToContent(sb, sink);
-                sb.AppendLine();
+                command.ToContent(sb, sink);
             }
             else
             {
@@ -307,7 +328,7 @@ public class PdfPage
             }
         }
         after?.Invoke(sb, sink);
-        return new PdfPageContent(TrimmedAscii(sb), images, sink);
+        return new PdfPageContent(TrimmedAscii(sb), images.Images, sink);
     }
 
     /// <summary>
@@ -371,6 +392,20 @@ public class PdfPage
     #endregion
 
     #region Properties, Indexers
+
+    /// <summary>
+    /// Gets the page's drawing surface, which measures from the page's bottom-left corner with y going up, like the
+    /// page's <c>Add*</c> methods (WR-043). The same surface is returned on every read; use
+    /// <see cref="GetDrawing(PdfDrawingOrigin)"/> to measure from the top-left corner.
+    /// </summary>
+    [AddedVersion("1.3.0")]
+    [Description("Gets the page's drawing surface, which measures from the page's bottom-left corner.")]
+    public PdfPageDrawing Drawing => _drawing ??= new PdfPageDrawing(this, PdfDrawingOrigin.BottomLeft, Size.Height);
+
+    /// <summary>
+    /// Gets the page's width and height, fixed when the page was added (WR-001, WR-044).
+    /// </summary>
+    internal PageDimensions Size { get; }
 
     /// <summary>
     /// Gets the page's position among the continuation pages of its caller page (1 for the first), or 0 for a page

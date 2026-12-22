@@ -16,7 +16,13 @@ public class BodyRemainingTests
 
     // 4x the work should take about 4x the time; quadratic code takes about 16x. 8 sits safely between the two.
     private const double MaxGrowthForFourTimesTheWork = 8;
+
+    // How many times the pair of sizes is timed before the growth counts as too fast.
+    private const int MeasurementsOfGrowth = 3;
     private const int Precision = 6;
+
+    // Each size is run this many times and the fastest run counts.
+    private const int TriesPerSize = 5;
 
     #endregion
 
@@ -347,26 +353,36 @@ public class BodyRemainingTests
 
     // A fixed time limit kept failing on busy machines even though the code was fine (QF-26111206). So instead we check
     // how the time grows: do 4x the work and it should take roughly 4x as long. If it takes 16x, reads have gone
-    // quadratic again. We warm up first and keep the fastest of three tries, so a slow machine or a busy moment
-    // doesn't skew the result.
+    // quadratic again. We warm up first, collect garbage before each try, and keep the fastest of five tries, so a slow
+    // machine or a busy moment doesn't skew one size. A busy moment can still land on every try of one size, so the
+    // pair is measured up to three times and one measurement within the limit passes: quadratic reads take about 16x
+    // on every measurement, so they still fail.
     private static void AssertGrowsLinearly(Action<int> run, int size)
     {
         run(size / 4);
-        var small = Fastest(() => run(size));
-        var large = Fastest(() => run(4 * size));
-        var ratio = large.TotalMilliseconds / Math.Max(small.TotalMilliseconds, 1);
+        var measured = new List<string>();
+        for (int measurement = 0; measurement < MeasurementsOfGrowth; measurement++)
+        {
+            var small = Fastest(() => run(size));
+            var large = Fastest(() => run(4 * size));
+            var ratio = large.TotalMilliseconds / Math.Max(small.TotalMilliseconds, 1);
+            if (ratio < MaxGrowthForFourTimesTheWork) return;
 
-        Assert.True(
-            ratio < MaxGrowthForFourTimesTheWork,
-            $"{size:N0} took {small.TotalMilliseconds:F0} ms and {4 * size:N0} took {large.TotalMilliseconds:F0} ms: " +
-            $"{ratio:F1} times as long, where linear work is about 4.");
+            measured.Add($"{small.TotalMilliseconds:F0} ms and {large.TotalMilliseconds:F0} ms ({ratio:F1} times)");
+        }
+
+        Assert.Fail(
+            $"{size:N0} and {4 * size:N0} lines took {string.Join("; ", measured)}, where linear work is about 4 times " +
+            $"as long, in each of {MeasurementsOfGrowth} measurements.");
     }
 
     private static TimeSpan Fastest(Action run)
     {
         var fastest = TimeSpan.MaxValue;
-        for (int attempt = 0; attempt < 3; attempt++)
+        for (int attempt = 0; attempt < TriesPerSize; attempt++)
         {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
             var watch = Stopwatch.StartNew();
             run();
             watch.Stop();

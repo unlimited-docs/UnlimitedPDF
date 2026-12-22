@@ -75,9 +75,13 @@ public class PageRendererCoverageTests
     public void The_public_surface_matches_the_recorded_one()
     {
         // The renderer is internal (AC-08): any change here is a deliberate public API change, recorded with it.
+        string actual = PublicSurface.Describe(typeof(PdfDocument).Assembly);
+
+        // A deliberate API change rewrites the record with UNLIMITEDPDF_CAPTURE_SURFACE=1; review its diff before commit.
+        if (Environment.GetEnvironmentVariable("UNLIMITEDPDF_CAPTURE_SURFACE") == "1") File.WriteAllText(SurfaceFile(), actual + "\n");
         string expected = File.ReadAllText(SurfaceFile()).Replace("\r\n", "\n").TrimEnd();
 
-        Assert.Equal(expected, PublicSurface.Describe(typeof(PdfDocument).Assembly));
+        Assert.Equal(expected, actual);
     }
 
     #endregion
@@ -91,6 +95,9 @@ public class PageRendererCoverageTests
         var (document, _) = await HtmlToPdfSample.BuildAsync(html, (reference, _) => Task.FromResult(UnlimitedPDF.Tests.Html.HtmlGoldenTests.Images(reference)));
         return new[] { PdfPageReader.SaveBytes(document) };
     }
+
+    // The site's own Noto Sans, whose glyph ids the Drawing demo's glyph run uses (FD-016).
+    private static PdfFont NotoSans() => PdfFont.FromFile(Path.Combine(Fixtures.DemoWebRoot(), "fonts", "NotoSans-Regular.ttf"));
 
     // Every image a demo names, as a small generated JPEG (PR-011).
     private static SampleImages Images()
@@ -122,6 +129,7 @@ public class PageRendererCoverageTests
         yield return ("Tables", "", One(() => TablesSample.Build(new TablesInput())));
         yield return ("Images", "", One(() => ImagesSample.Build(new ImagesInput(), images["dock.jpg"])));
         yield return ("Headers and footers", "", One(() => HeadersFootersSample.Build(new HeadersFootersInput())));
+        yield return ("Drawing", "", One(() => DrawingSample.Build(new DrawingInput(), images["dock.jpg"], NotoSans())));
         yield return ("Join files", "", One(() =>
         {
             var input = new JoinFilesInput();

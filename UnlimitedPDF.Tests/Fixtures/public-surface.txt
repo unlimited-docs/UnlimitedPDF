@@ -99,6 +99,14 @@ class UnlimitedPDF.PdfDocument
   System.Double MarginLeft { public get; public set }
   System.Double MarginRight { public get; public set }
   System.Double MarginTop { public get; public set }
+  System.Nullable<System.DateTimeOffset> CreationDate { public get; public set }
+  System.Nullable<System.DateTimeOffset> ModificationDate { public get; public set }
+  System.String? Author { public get; public set }
+  System.String? Creator { public get; public set }
+  System.String? Keywords { public get; public set }
+  System.String? Language { public get; public set }
+  System.String? Subject { public get; public set }
+  System.String? Title { public get; public set }
   UnlimitedPDF.PdfBodyFlow Body { public get }
   UnlimitedPDF.PdfPageSection Footer { public get }
   UnlimitedPDF.PdfPageSection Header { public get }
@@ -113,8 +121,12 @@ class UnlimitedPDF.PdfDocument
   public System.Void Save(System.IO.Stream stream)
   public System.Void Save(System.String path)
   public UnlimitedPDF.PdfPage AddPage()
+  public UnlimitedPDF.PdfPage AddPage(System.Double width, System.Double height)
   public UnlimitedPDF.PdfPageSettings AddPageSettings(System.Int32 pageNumber)
   public UnlimitedPDF.PdfPageSettings AddPageSettings(UnlimitedPDF.PdfPageTarget target)
+enum UnlimitedPDF.PdfDrawingOrigin : Int32, System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+  BottomLeft = 0
+  TopLeft = 1
 sealed class UnlimitedPDF.PdfFile
   System.Int32 PageCount { public get }
   System.String? Title { public get }
@@ -140,6 +152,9 @@ sealed class UnlimitedPDF.PdfFileLoadOptions
   System.Nullable<System.Int64> MaxFileSize { public get; public set }
   System.Nullable<System.Int64> MaxStreamSize { public get; public set }
   public .ctor()
+enum UnlimitedPDF.PdfFillRule : Int32, System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+  EvenOdd = 1
+  NonZero = 0
 sealed class UnlimitedPDF.PdfFlowBlock
   public System.Void AddImage(UnlimitedPDF.PdfImage image, System.Nullable<System.Double> width = null, System.Nullable<System.Double> height = null, System.Double spacing = 0, System.Double x = 0, UnlimitedPDF.PdfImagePlacementOptions? options = null)
   public System.Void AddRectangle(System.Double width, System.Double height, UnlimitedPDF.PdfColor color, System.Double spacing = 0, System.Double x = 0)
@@ -160,7 +175,18 @@ sealed class UnlimitedPDF.PdfFont
   public static UnlimitedPDF.PdfFont FromBytes(System.Byte[] data, UnlimitedPDF.PdfFontLoadOptions? options = null)
   public static UnlimitedPDF.PdfFont FromFile(System.String path, UnlimitedPDF.PdfFontLoadOptions? options = null)
   public static UnlimitedPDF.PdfFont FromStream(System.IO.Stream stream, UnlimitedPDF.PdfFontLoadOptions? options = null)
+  public static UnlimitedPDF.PdfFontEmbedding GetEmbeddingPermission(System.Byte[] data, System.Int32 faceIndex = 0, System.Nullable<System.Int64> maxFileSize = null)
   static System.Int64 DefaultMaxFileSize { public get; public set }
+sealed class UnlimitedPDF.PdfFontEmbedding
+  System.Boolean AllowsSubsetting { public get }
+  System.Boolean BitmapOnly { public get }
+  System.Boolean CanEmbed { public get }
+  UnlimitedPDF.PdfFontEmbeddingPermission Permission { public get }
+enum UnlimitedPDF.PdfFontEmbeddingPermission : Int32, System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+  Editable = 3
+  Installable = 0
+  PreviewAndPrint = 2
+  Restricted = 1
 enum UnlimitedPDF.PdfFontErrorReason : Int32, System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
   CorruptData = 1
   EmbeddingRestricted = 3
@@ -173,9 +199,27 @@ class UnlimitedPDF.PdfFontException : System.Exception, System.Runtime.Serializa
   public .ctor(UnlimitedPDF.PdfFontErrorReason reason, System.String message, System.Exception innerException)
 sealed class UnlimitedPDF.PdfFontLoadOptions
   System.Boolean IgnoreEmbeddingRestrictions { public get; public set }
+  System.Int32 FaceIndex { public get; public set }
   System.Nullable<System.Int32> Weight { public get; public set }
   System.Nullable<System.Int64> MaxFileSize { public get; public set }
   public .ctor()
+sealed class UnlimitedPDF.PdfGlyphRun
+  System.Collections.Generic.IReadOnlyList<System.Double> Advances { public get }
+  System.Collections.Generic.IReadOnlyList<System.Double> OffsetsX { public get }
+  System.Collections.Generic.IReadOnlyList<System.Double> OffsetsY { public get }
+  System.Collections.Generic.IReadOnlyList<System.Int32> Clusters { public get }
+  System.Collections.Generic.IReadOnlyList<System.Int32> GlyphIds { public get }
+  System.String Text { public get }
+  public .ctor(System.Collections.Generic.IEnumerable<System.Int32> glyphIds, System.Collections.Generic.IEnumerable<System.Double> advances, System.String text, System.Collections.Generic.IEnumerable<System.Int32> clusters, System.Collections.Generic.IEnumerable<System.Double>? offsetsX = null, System.Collections.Generic.IEnumerable<System.Double>? offsetsY = null)
+abstract class UnlimitedPDF.PdfGradient
+  System.Boolean ExtendEnd { public get; public set }
+  System.Boolean ExtendStart { public get; public set }
+  System.Collections.Generic.IReadOnlyList<UnlimitedPDF.PdfGradientStop> Stops { public get }
+sealed class UnlimitedPDF.PdfGradientStop
+  System.Double Offset { public get }
+  System.Double Opacity { public get }
+  UnlimitedPDF.PdfColor Color { public get }
+  public .ctor(System.Double offset, UnlimitedPDF.PdfColor color, System.Double opacity = 1)
 sealed class UnlimitedPDF.PdfHtml
   System.Collections.Generic.IReadOnlyList<UnlimitedPDF.PdfHtmlWarning> Warnings { public get }
   public static System.Threading.Tasks.Task<UnlimitedPDF.PdfHtml> FromFileAsync(System.String path, UnlimitedPDF.PdfHtmlLoadOptions? options = null, System.Threading.CancellationToken cancellationToken = null)
@@ -255,6 +299,7 @@ sealed class UnlimitedPDF.PdfImage
   public static System.Threading.Tasks.Task<UnlimitedPDF.PdfImage> FromStreamAsync(System.IO.Stream stream, UnlimitedPDF.PdfImageLoadOptions? options = null, System.Threading.CancellationToken cancellationToken = null)
   public static UnlimitedPDF.PdfImage FromBytes(System.Byte[] data, UnlimitedPDF.PdfImageLoadOptions? options = null)
   public static UnlimitedPDF.PdfImage FromFile(System.String path, UnlimitedPDF.PdfImageLoadOptions? options = null)
+  public static UnlimitedPDF.PdfImage FromPixels(System.Byte[] rgba, System.Int32 width, System.Int32 height, UnlimitedPDF.PdfImageLoadOptions? options = null)
   public static UnlimitedPDF.PdfImage FromStream(System.IO.Stream stream, UnlimitedPDF.PdfImageLoadOptions? options = null)
   static System.Int64 DefaultMaxPixels { public get; public set }
 enum UnlimitedPDF.PdfImageErrorReason : Int32, System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
@@ -273,9 +318,44 @@ sealed class UnlimitedPDF.PdfImageLoadOptions
   System.Nullable<System.Int64> MaxPixels { public get; public set }
   UnlimitedPDF.PdfCmykInversion CmykInversion { public get; public set }
   public .ctor()
+sealed class UnlimitedPDF.PdfImagePattern : UnlimitedPDF.PdfPattern
+  UnlimitedPDF.PdfImage Image { public get }
+  public .ctor(UnlimitedPDF.PdfImage image, System.Double width, System.Double height, System.Double offsetX = 0, System.Double offsetY = 0)
 sealed class UnlimitedPDF.PdfImagePlacementOptions
   UnlimitedPDF.PdfImageFit Fit { public get; public set }
   public .ctor()
+enum UnlimitedPDF.PdfLineCap : Int32, System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+  Butt = 0
+  Round = 1
+  Square = 2
+enum UnlimitedPDF.PdfLineJoin : Int32, System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+  Bevel = 2
+  Miter = 0
+  Round = 1
+sealed class UnlimitedPDF.PdfLinearGradient : UnlimitedPDF.PdfGradient
+  System.Double EndX { public get }
+  System.Double EndY { public get }
+  System.Double StartX { public get }
+  System.Double StartY { public get }
+  public .ctor(System.Double startX, System.Double startY, System.Double endX, System.Double endY, System.Collections.Generic.IEnumerable<UnlimitedPDF.PdfGradientStop> stops)
+struct UnlimitedPDF.PdfMatrix : System.IEquatable<UnlimitedPDF.PdfMatrix>
+  System.Double A { public get }
+  System.Double B { public get }
+  System.Double C { public get }
+  System.Double D { public get }
+  System.Double E { public get }
+  System.Double F { public get }
+  public .ctor(System.Double a, System.Double b, System.Double c, System.Double d, System.Double e, System.Double f)
+  public System.Boolean Equals(UnlimitedPDF.PdfMatrix other)
+  public System.ValueTuple<System.Double, System.Double> TransformPoint(System.Double x, System.Double y)
+  public UnlimitedPDF.PdfMatrix Then(UnlimitedPDF.PdfMatrix next)
+  public override System.Boolean Equals(System.Object? obj)
+  public override System.Int32 GetHashCode()
+  public override System.String ToString()
+  public static UnlimitedPDF.PdfMatrix CreateRotation(System.Double degrees, System.Double centerX = 0, System.Double centerY = 0)
+  public static UnlimitedPDF.PdfMatrix CreateScale(System.Double scaleX, System.Double scaleY)
+  public static UnlimitedPDF.PdfMatrix CreateTranslation(System.Double x, System.Double y)
+  static UnlimitedPDF.PdfMatrix Identity { public get }
 static class UnlimitedPDF.PdfOperations
   public static System.Collections.Generic.IReadOnlyList<UnlimitedPDF.PdfSplitPart> Split(UnlimitedPDF.PdfFile file, System.Collections.Generic.IEnumerable<UnlimitedPDF.PdfPageRange> ranges, System.Func<UnlimitedPDF.PdfSplitPart, System.IO.Stream> openPart)
   public static System.Collections.Generic.IReadOnlyList<UnlimitedPDF.PdfSplitPart> Split(UnlimitedPDF.PdfFile file, System.Collections.Generic.IEnumerable<UnlimitedPDF.PdfPageRange> ranges, System.String outputFolder)
@@ -302,13 +382,33 @@ static class UnlimitedPDF.PdfOperations
   public static System.Void Remove(UnlimitedPDF.PdfFile file, System.Collections.Generic.IEnumerable<UnlimitedPDF.PdfPageRange> ranges, System.IO.Stream output)
   public static System.Void Remove(UnlimitedPDF.PdfFile file, System.Collections.Generic.IEnumerable<UnlimitedPDF.PdfPageRange> ranges, System.String outputPath)
 class UnlimitedPDF.PdfPage
+  UnlimitedPDF.PdfPageDrawing Drawing { public get }
   public System.Void AddImage(UnlimitedPDF.PdfImage image, System.Double x, System.Double y, System.Nullable<System.Double> width = null, System.Nullable<System.Double> height = null, UnlimitedPDF.PdfImagePlacementOptions? options = null)
   public System.Void AddRectangle(System.Double x, System.Double y, System.Double width, System.Double height, UnlimitedPDF.PdfColor color)
   public System.Void AddText(System.String text, System.Double x, System.Double y, System.Double fontSize = 12)
   public System.Void AddText(System.String text, System.Double x, System.Double y, UnlimitedPDF.PdfTextOptions options, System.Double fontSize = 12)
   public System.Void AddText(System.String text, UnlimitedPDF.PdfFont font, System.Double x, System.Double y, System.Double fontSize = 12)
   public System.Void AddText(System.String text, UnlimitedPDF.PdfFont font, System.Double x, System.Double y, UnlimitedPDF.PdfTextOptions options, System.Double fontSize = 12)
+  public UnlimitedPDF.PdfPageDrawing GetDrawing(UnlimitedPDF.PdfDrawingOrigin origin)
   public UnlimitedPDF.PdfTable AddTable(System.Double x, System.Double y, System.Double width)
+sealed class UnlimitedPDF.PdfPageDrawing
+  System.Int32 SaveDepth { public get }
+  UnlimitedPDF.PdfDrawingOrigin Origin { public get }
+  UnlimitedPDF.PdfMatrix CurrentTransform { public get }
+  public System.Void Clip(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfFillRule rule = 0)
+  public System.Void DrawGlyphs(UnlimitedPDF.PdfFont font, System.Double fontSize, UnlimitedPDF.PdfGlyphRun run, System.Double x, System.Double y, UnlimitedPDF.PdfColor color, System.Double opacity = 1)
+  public System.Void DrawImage(UnlimitedPDF.PdfImage image, System.Double x, System.Double y, System.Double width, System.Double height, System.Double opacity = 1)
+  public System.Void Fill(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfColor color, System.Double opacity = 1, UnlimitedPDF.PdfFillRule rule = 0)
+  public System.Void Fill(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfGradient gradient, UnlimitedPDF.PdfFillRule rule = 0)
+  public System.Void Fill(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfPattern pattern, UnlimitedPDF.PdfFillRule rule = 0)
+  public System.Void FillAndStroke(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfColor fillColor, UnlimitedPDF.PdfColor strokeColor, UnlimitedPDF.PdfStrokeStyle? style = null, System.Double fillOpacity = 1, System.Double strokeOpacity = 1, UnlimitedPDF.PdfFillRule rule = 0)
+  public System.Void Restore()
+  public System.Void Rotate(System.Double degrees, System.Double centerX = 0, System.Double centerY = 0)
+  public System.Void Save()
+  public System.Void Scale(System.Double scaleX, System.Double scaleY)
+  public System.Void Stroke(UnlimitedPDF.PdfPath path, UnlimitedPDF.PdfColor color, UnlimitedPDF.PdfStrokeStyle? style = null, System.Double opacity = 1)
+  public System.Void Transform(UnlimitedPDF.PdfMatrix matrix)
+  public System.Void Translate(System.Double x, System.Double y)
 sealed class UnlimitedPDF.PdfPageInfo
   System.Boolean IsFirst { public get }
   System.Boolean IsLast { public get }
@@ -355,6 +455,26 @@ enum UnlimitedPDF.PdfPageTarget : Int32, System.IComparable, System.IConvertible
   First = 0
   Last = 1
   Odd = 2
+sealed class UnlimitedPDF.PdfPath
+  System.Boolean IsEmpty { public get }
+  public .ctor()
+  public UnlimitedPDF.PdfPath AddEllipse(System.Double x, System.Double y, System.Double width, System.Double height)
+  public UnlimitedPDF.PdfPath AddRectangle(System.Double x, System.Double y, System.Double width, System.Double height)
+  public UnlimitedPDF.PdfPath Close()
+  public UnlimitedPDF.PdfPath CurveTo(System.Double x1, System.Double y1, System.Double x2, System.Double y2, System.Double x, System.Double y)
+  public UnlimitedPDF.PdfPath LineTo(System.Double x, System.Double y)
+  public UnlimitedPDF.PdfPath MoveTo(System.Double x, System.Double y)
+abstract class UnlimitedPDF.PdfPattern
+  System.Double Height { public get }
+  System.Double Width { public get }
+sealed class UnlimitedPDF.PdfRadialGradient : UnlimitedPDF.PdfGradient
+  System.Double EndRadius { public get }
+  System.Double EndX { public get }
+  System.Double EndY { public get }
+  System.Double StartRadius { public get }
+  System.Double StartX { public get }
+  System.Double StartY { public get }
+  public .ctor(System.Double startX, System.Double startY, System.Double startRadius, System.Double endX, System.Double endY, System.Double endRadius, System.Collections.Generic.IEnumerable<UnlimitedPDF.PdfGradientStop> stops)
 class UnlimitedPDF.PdfRow
   System.Collections.Generic.IReadOnlyList<UnlimitedPDF.PdfCell> Cells { public get }
   System.Int32 Index { public get }
@@ -383,6 +503,14 @@ sealed class UnlimitedPDF.PdfSplitPart
   System.Int32 LastPage { public get }
   System.Int32 Number { public get }
   System.String FileName { public get }
+sealed class UnlimitedPDF.PdfStrokeStyle
+  System.Collections.Generic.IReadOnlyList<System.Double>? Dash { public get; public set }
+  System.Double DashPhase { public get; public set }
+  System.Double MiterLimit { public get; public set }
+  System.Double Width { public get; public set }
+  UnlimitedPDF.PdfLineCap Cap { public get; public set }
+  UnlimitedPDF.PdfLineJoin Join { public get; public set }
+  public .ctor()
 class UnlimitedPDF.PdfTable
   System.Boolean RepeatHeaderRows { public get; public set }
   System.Collections.Generic.IReadOnlyList<UnlimitedPDF.PdfColumn> Columns { public get }
@@ -429,6 +557,8 @@ class UnlimitedPDF.PdfTextException : System.Exception, System.Runtime.Serializa
 sealed class UnlimitedPDF.PdfTextOptions
   System.Nullable<UnlimitedPDF.PdfTextDirection> Direction { public get; public set }
   public .ctor()
+sealed class UnlimitedPDF.PdfTilingPattern : UnlimitedPDF.PdfPattern
+  public .ctor(System.Double width, System.Double height, System.Action<UnlimitedPDF.PdfPageDrawing> drawCell)
 static class UnlimitedPDF.PdfUnits
   public static System.Double FromCentimeters(System.Double centimeters)
   public static System.Double FromInches(System.Double inches)

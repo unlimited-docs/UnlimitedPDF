@@ -1,0 +1,116 @@
+root 1
+obj 1
+<<
+/Type /Catalog
+/Pages 2 0 R
+>>
+obj 2
+<<
+/Type /Pages
+/Kids [4 0 R 6 0 R]
+/Count 2
+>>
+obj 3
+<<
+/Type /Font
+/Subtype /Type1
+/BaseFont /Helvetica
+>>
+obj 4
+<<
+/Type /Page
+/Parent 2 0 R
+/MediaBox [0 0 200 150]
+/Contents 5 0 R
+/Resources <<
+/ExtGState << /GS1 11 0 R >>
+/Pattern << /P1 12 0 R >>
+/XObject << /Im1 8 0 R /Im2 10 0 R >>
+/Font << /F1 3 0 R >>
+>>
+
+>>
+obj 5
+<< /Length * >>
+text 134
+| q
+| 80 0 0 60 10 10 cm
+| /Im1 Do
+| Q
+| q
+| /GS1 gs
+| 80 0 0 60 110 10 cm
+| /Im2 Do
+| Q
+| q
+| /Pattern cs /P1 scn
+| 10 80 m
+| 190 80 l
+| 190 140 l
+| 10 140 l
+| h
+| f
+| Q
+obj 6
+<<
+/Type /Page
+/Parent 2 0 R
+/MediaBox [0 0 200 150]
+/Contents 7 0 R
+/Resources <<
+/Pattern << /P1 13 0 R >>
+/XObject << /Im1 8 0 R >>
+/Font << /F1 3 0 R >>
+>>
+
+>>
+obj 7
+<< /Length * >>
+text 131
+| q
+| 1 0 0 -1 0 150 cm
+| 80 0 0 -60 10 70 cm
+| /Im1 Do
+| Q
+| q
+| 1 0 0 -1 0 150 cm
+| /Pattern cs /P1 scn
+| 10 80 m
+| 190 80 l
+| 190 140 l
+| 10 140 l
+| h
+| f
+| Q
+obj 8
+<< /Type /XObject /Subtype /Image /Width 4 /Height 3 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /SMask 9 0 R /Length * >>
+hex 36
+00FF8014EB8028D7803CC38050AF80649B807887808C7380A05F80B44B80C837
+80DC2380
+obj 9
+<< /Type /XObject /Subtype /Image /Width 4 /Height 3 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length * >>
+hex 12
+FFF0E1D2C3B4A5968778695A
+obj 10
+<< /Type /XObject /Subtype /Image /Width 4 /Height 3 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length * >>
+hex 36
+0000283C0028780028B400280064283C6428786428B4642800C8283CC82878C8
+28B4C828
+obj 11
+<< /Type /ExtGState /ca 0.7 >>
+obj 12
+<< /Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 16 12] /XStep 16 /YStep 12 /Matrix [1 0 0 1 0 0] /Resources << /XObject << /Im1 8 0 R >> >> /Length * >>
+text 29
+| q
+| 16 0 0 12 0 0 cm
+| /Im1 Do
+| Q
+| 
+obj 13
+<< /Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 16 12] /XStep 16 /YStep 12 /Matrix [1 0 0 1 4 136] /Resources << /XObject << /Im1 10 0 R >> >> /Length * >>
+text 29
+| q
+| 16 0 0 12 0 0 cm
+| /Im1 Do
+| Q
+| 

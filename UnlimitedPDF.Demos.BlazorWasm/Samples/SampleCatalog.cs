@@ -24,7 +24,7 @@ public static class SampleCatalog
         new SampleCategory(
             "Create",
             "Build documents from code: pages, text, tables, images, and headers and footers.",
-            [TextAndPages, Tables, Images, HeadersFooters],
+            [TextAndPages, Tables, Images, HeadersFooters, Drawing],
             Id: "create",
             Icon: "pen",
             Tone: "blue",
@@ -205,6 +205,18 @@ public static class SampleCatalog
     {
         Domains = ["Finance", "HR", "Healthcare"],
     };
+
+    /// <summary>
+    /// Gets the Drawing demo.
+    /// </summary>
+    public static SampleDemo Drawing { get; } = new(
+        "Drawing",
+        "Draw paths, gradients, clipped pictures, transparency, patterns, and glyph runs on a page of any size.",
+        "playground/create/drawing",
+        "DrawingSample.cs",
+        "drawing.pdf",
+        "shapes",
+        PageTitle: "Draw vector graphics on a PDF page in C#");
 
     /// <summary>
     /// Gets the Extract pages demo: the chosen pages of one PDF, in the order written, in a new PDF.

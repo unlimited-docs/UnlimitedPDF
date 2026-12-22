@@ -48,6 +48,10 @@ internal sealed class EmbeddedFonts
     private const int BlockSize = 100;
 
     private readonly Dictionary<PdfFont, EmbeddedFace> _faces = new(ReferenceEqualityComparer.Instance);
+    // Per face, every glyph the current save draws and the first text drawn for it, from every page in drawing order.
+    // An empty text is a reading too: the run that drew it copies as it, so a later text for the glyph goes in an
+    // ActualText span rather than changing what that run copies as (AC-11, AC-12).
+    private readonly Dictionary<EmbeddedFace, Dictionary<int, string>> _glyphs = new(ReferenceEqualityComparer.Instance);
     private readonly List<EmbeddedFace> _order = new();
 
     #endregion
@@ -69,6 +73,27 @@ internal sealed class EmbeddedFonts
         }
         return face;
     }
+
+    /// <summary>
+    /// Returns the glyphs the current save draws with <paramref name="face"/> and the first text drawn for each, from
+    /// every page so far; a caller records a glyph with <c>TryAdd(glyph, text)</c>.
+    /// </summary>
+    /// <param name="face">The face.</param>
+    /// <returns>The glyphs and their texts.</returns>
+    public Dictionary<int, string> Glyphs(EmbeddedFace face)
+    {
+        if (!_glyphs.TryGetValue(face, out var glyphs))
+        {
+            glyphs = new Dictionary<int, string>();
+            _glyphs[face] = glyphs;
+        }
+        return glyphs;
+    }
+
+    /// <summary>
+    /// Forgets the glyphs of the last save, before a save draws its pages again.
+    /// </summary>
+    public void StartSave() => _glyphs.Clear();
 
     /// <summary>
     /// Returns a face's objects for its glyph use: the Type0, CIDFont, and descriptor dictionaries, the body and

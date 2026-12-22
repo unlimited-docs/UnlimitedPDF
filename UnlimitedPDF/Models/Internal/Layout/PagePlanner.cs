@@ -10,7 +10,7 @@ namespace UnlimitedPDF.Models.Internal.Layout;
 /// <param name="FlowStart">The index of the first flow item added after the page, which starts on it.</param>
 /// <param name="IsImported">Whether the root is an imported page: it takes no tables or flow, so flow added after it
 /// starts on a new page after it (WR-036).</param>
-internal sealed record PlanRoot(PdfPage? Builder, PdfPageSize Size, IReadOnlyList<PdfTable> Tables, int FlowStart, bool IsImported = false);
+internal sealed record PlanRoot(PdfPage? Builder, PageDimensions Size, IReadOnlyList<PdfTable> Tables, int FlowStart, bool IsImported = false);
 
 /// <summary>
 /// Lays out every saved page in reading order (WR-027, WR-030, WR-033): each root page, then the pages that continue
@@ -31,7 +31,7 @@ internal sealed class PagePlanner
     // On a copy made for a read: the plans it replaced in the shared dictionary, restored when the read ends.
     private Dictionary<PdfTable, TablePlan?>? _planUndo;
     private readonly bool _checkBody;
-    private readonly Func<int, PdfPageSize, PageGeometry> _geometry;
+    private readonly Func<int, PageDimensions, PageGeometry> _geometry;
     private Cursor _cursor;
     private int _nextItem;
     private int _nextNumber = 1;
@@ -50,7 +50,7 @@ internal sealed class PagePlanner
     /// <param name="geometry">Returns the geometry of the page with the given 1-based number and size.</param>
     /// <param name="checkBody">Whether every page must leave room for a body (only when the layout API is used, so
     /// documents that do not use it keep their behavior).</param>
-    public PagePlanner(Func<int, PdfPageSize, PageGeometry> geometry, bool checkBody)
+    public PagePlanner(Func<int, PageDimensions, PageGeometry> geometry, bool checkBody)
     {
         _geometry = geometry;
         _checkBody = checkBody;

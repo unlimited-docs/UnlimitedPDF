@@ -142,7 +142,7 @@ public class DemoUsabilityTests
         Assert.DoesNotContain("canShowPdfInPage", script, StringComparison.Ordinal);
         Assert.DoesNotContain("showInFrame", script, StringComparison.Ordinal);
         Assert.Contains("new DOMParser().parseFromString(text, \"image/svg+xml\")", script, StringComparison.Ordinal);
-        Assert.Contains("const svgElements = new Set([\"svg\", \"defs\", \"rect\", \"path\", \"clipPath\", \"g\", \"text\", \"use\", \"image\", \"a\", \"title\"]);", script, StringComparison.Ordinal);
+        Assert.Contains("const svgElements = new Set([\"svg\", \"defs\", \"rect\", \"path\", \"clipPath\", \"g\", \"text\", \"use\", \"image\", \"a\", \"title\",\n    \"linearGradient\", \"radialGradient\", \"stop\", \"pattern\", \"mask\"]);", script.Replace("\r\n", "\n"), StringComparison.Ordinal);
         Assert.Contains("case \"image\": return /^data:image\\/(png|jpeg);base64,", script, StringComparison.Ordinal);
         Assert.Contains("case \"a\": return /^#[A-Za-z0-9_-]+$/.test(value) || /^(https?:|mailto:)/i.test(value);", script, StringComparison.Ordinal);
         Assert.Contains("canvas.replaceChildren(drawing);", script, StringComparison.Ordinal);
@@ -304,9 +304,110 @@ public class DemoUsabilityTests
         Assert.Contains(".scenario-list a:focus-visible { outline-offset: -2px; }", Read("wwwroot/css/app.css"), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Page_drawings_refuse_attribute_values_that_could_spell_a_url_in_css_escapes()
+    {
+        // Every attribute of a drawn page goes through the one check (review SEC-02, A05); the check's behaviour is in
+        // Page_drawings_keep_only_the_attribute_values_the_renderer_writes.
+        var script = Read("wwwroot/js/app.js");
+        Assert.Contains("export function keepsAttribute(element, name, value) {", script, StringComparison.Ordinal);
+        Assert.Contains("if (!keepsAttribute(element, attribute.name, attribute.value)) {", script, StringComparison.Ordinal);
+    }
+
+    [NodeFact]
+    public void Page_drawings_keep_only_the_attribute_values_the_renderer_writes()
+    {
+        // Values a crafted page could carry: CSS functions that fetch, escapes that spell url(, and link values the
+        // renderer never writes (review SEC-02, R-SEC03; A05).
+        var hostile = new (string Element, string Name, string Value)[]
+        {
+            ("path", "mask", "image-set('https://example.com/a.png' 1x)"),
+            ("path", "mask", "-webkit-image-set(\"https://example.com/a.png\" 1x)"),
+            ("path", "mask", "image-set(type('image/png') 'https://example.com/a.png')"),
+            ("path", "fill", "src('https://example.com/a.png')"),
+            ("path", "fill", "image('https://example.com/a.png')"),
+            ("path", "mask", "element(#a)"),
+            ("path", "mask", "-moz-element(#a)"),
+            ("path", "fill", "paint(worklet)"),
+            ("path", "fill", "linear-gradient(red, blue)"),
+            ("path", "clip-path", "inset(0)"),
+            ("path", "fill", "\\75 rl(https://example.com/a.png)"),
+            ("path", "fill", "URL(https://example.com/a.png)"),
+            ("path", "fill", "url(#a) , url(https://example.com/a.png)"),
+            ("path", "transform", "matrix(1 0 0 1 0 0) url(https://example.com/a.png)"),
+            ("path", "d", "M0 0 url(https://example.com/a.png)"),
+            ("a", "target", "_top"),
+            ("a", "rel", "opener"),
+            ("text", "font-family", "x; background: url(https://example.com/a.png)"),
+            ("path", "id", "a b"),
+        };
+        // Every attribute of real drawn pages: text, links, pictures, gradients, patterns, masks, and clips.
+        var drawn = RenderedAttributes();
+        foreach (string name in new[] { "mask", "patternTransform", "gradientTransform", "clip-path", "stop-color", "target", "rel", "font-family", "href" })
+            Assert.True(drawn.Any(attribute => attribute.Name == name), $"No drawn page has {name}.");
+
+        var kept = KeepsAttribute(hostile.Concat(drawn).ToList());
+
+        for (int i = 0; i < hostile.Length; i++)
+            Assert.False(kept[i], $"<{hostile[i].Element} {hostile[i].Name}=\"{hostile[i].Value}\"> is kept.");
+        for (int i = 0; i < drawn.Count; i++)
+            Assert.True(kept[hostile.Length + i], $"<{drawn[i].Element} {drawn[i].Name}=\"{drawn[i].Value}\"> from a drawn page is dropped.");
+    }
+
     #endregion
 
     #region Private Methods
+
+    // Runs the demo's own attribute check under Node on each (element, attribute, value).
+    private static bool[] KeepsAttribute(IReadOnlyList<(string Element, string Name, string Value)> attributes)
+    {
+        string app = new Uri(RepositoryFile(Site + "wwwroot/js/app.js")).AbsoluteUri;
+        string module = $$"""
+            import { keepsAttribute } from {{System.Text.Json.JsonSerializer.Serialize(app)}};
+            let input = "";
+            process.stdin.on("data", chunk => input += chunk);
+            process.stdin.on("end", () => console.log(JSON.stringify(JSON.parse(input).map(a => keepsAttribute({ localName: a[0] }, a[1], a[2])))));
+            """;
+        string input = System.Text.Json.JsonSerializer.Serialize(attributes.Select(a => new[] { a.Element, a.Name, a.Value }));
+        return System.Text.Json.JsonSerializer.Deserialize<bool[]>(NodeScript.Run(module, input))!;
+    }
+
+    // Every attribute of the drawn pages of the golden documents and of an HTML page with a link and styled text, as
+    // the browser reads them (entities decoded).
+    private static List<(string Element, string Name, string Value)> RenderedAttributes()
+    {
+        var html = new PdfDocument();
+        html.Body.AddHtml(PdfHtml.FromString("<p><a href=\"https://example.com/a(b)\">A link</a>, <i>italic</i>, <b>bold</b>, and <code>code</code>.</p>"));
+        // A shading pattern, which a visitor's file may use, carries its own gradientTransform.
+        byte[] shadingPattern = Rendering.RenderTestFiles.OnePage(
+            "/Pattern cs /P0 scn 0 0 50 50 re f",
+            "<< /Pattern << /P0 << /PatternType 2 /Matrix [2 0 0 1 10 10] /Shading << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 50 0] /Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> /Extend [true true] >> >> >> >>");
+        var turned = new PdfDocument();
+        var drawing = turned.AddPage(200, 200).Drawing;
+        drawing.Rotate(30, 100, 100);
+        var stops = new[] { new PdfGradientStop(0, PdfColor.White), new PdfGradientStop(1, PdfColor.Black, 0.5) };
+        drawing.Fill(new PdfPath().AddRectangle(20, 20, 80, 80), new PdfLinearGradient(20, 20, 100, 100, stops));
+        drawing.Fill(new PdfPath().AddRectangle(100, 100, 80, 80), new PdfRadialGradient(140, 140, 0, 140, 140, 40, stops));
+        var files = new[]
+        {
+            GoldenDocuments.DrawingCustomPage, GoldenDocuments.DrawingTopLeft, GoldenDocuments.Invoice, GoldenDocuments.TextPages,
+        }.Select(name => GoldenDocuments.Build(name)).Append(PdfPageReader.SaveBytes(html)).Append(PdfPageReader.SaveBytes(turned)).Append(shadingPattern);
+
+        var attributes = new List<(string, string, string)>();
+        foreach (byte[] file in files)
+        {
+            foreach (var page in Rendering.RenderTestFiles.RenderAll(file))
+            {
+                Assert.True(page.IsDrawn, page.Reason);
+                foreach (Match element in Regex.Matches(page.Svg!, @"<([A-Za-z]+)((?:\s+[^\s=/>]+=""[^""]*"")*)\s*/?>"))
+                {
+                    foreach (Match attribute in Regex.Matches(element.Groups[2].Value, @"([^\s=]+)=""([^""]*)"""))
+                        attributes.Add((element.Groups[1].Value, attribute.Groups[1].Value, System.Net.WebUtility.HtmlDecode(attribute.Groups[2].Value)));
+                }
+            }
+        }
+        return attributes.Distinct().ToList();
+    }
 
     // The bodies of the stylesheet's phone media blocks (max-width 575.98px).
     private static IEnumerable<string> PhoneBlocks(string css)

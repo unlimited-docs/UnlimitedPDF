@@ -101,7 +101,7 @@ public static class UploadedFontLoader
     /// <returns>The message.</returns>
     public static string Message(PdfFontErrorReason reason) => reason switch
     {
-        PdfFontErrorReason.UnsupportedFormat => "This file isn't a .ttf or .otf font. Font collections (.ttc) and web fonts (WOFF, WOFF2) can't be loaded.",
+        PdfFontErrorReason.UnsupportedFormat => "This file isn't a .ttf, .otf, .ttc, or .otc font. Web fonts (WOFF, WOFF2) can't be loaded.",
         PdfFontErrorReason.TooLarge => string.Format(CultureInfo.InvariantCulture, "This font is larger than {0} MB.", PdfFont.DefaultMaxFileSize / (1024 * 1024)),
         PdfFontErrorReason.EmbeddingRestricted => "This font's license doesn't allow embedding it in a PDF.",
         _ => "This font can't be read. The file may be damaged."

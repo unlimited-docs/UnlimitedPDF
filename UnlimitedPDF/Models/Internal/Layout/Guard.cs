@@ -15,11 +15,12 @@ internal static class Guard
     /// </summary>
     /// <param name="value">The value.</param>
     /// <param name="paramName">The parameter name.</param>
+    /// <param name="message">The message, when the value is not a number of points.</param>
     /// <exception cref="ArgumentOutOfRangeException">The value is not finite.</exception>
-    public static void Finite(double value, string paramName)
+    public static void Finite(double value, string paramName, string message = "The value must be a finite number of points.")
     {
         if (double.IsNaN(value) || double.IsInfinity(value))
-            throw new ArgumentOutOfRangeException(paramName, value, "The value must be a finite number of points.");
+            throw new ArgumentOutOfRangeException(paramName, value, message);
     }
 
     /// <summary>
@@ -27,11 +28,12 @@ internal static class Guard
     /// </summary>
     /// <param name="value">The value.</param>
     /// <param name="paramName">The parameter name.</param>
+    /// <param name="message">The message, when the value needs naming.</param>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative or not finite.</exception>
-    public static void NonNegative(double value, string paramName)
+    public static void NonNegative(double value, string paramName, string message = "The value must be a finite number of points, zero or greater.")
     {
         if (double.IsNaN(value) || double.IsInfinity(value) || value < 0)
-            throw new ArgumentOutOfRangeException(paramName, value, "The value must be a finite number of points, zero or greater.");
+            throw new ArgumentOutOfRangeException(paramName, value, message);
     }
 
     /// <summary>

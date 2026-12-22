@@ -109,9 +109,10 @@ internal sealed partial class PageInterpreter
             270 => new RenderMatrix(0, -1, 1, 0, 0, width),
             _ => RenderMatrix.Identity,
         };
-        _state.Ctm = _pageMatrix = flip.Then(turn);
+        _state.Ctm = _state.BaseSpace = _pageMatrix = flip.Then(turn);
         double shownWidth = rotate is 90 or 270 ? height : width;
         double shownHeight = rotate is 90 or 270 ? width : height;
+        _region = (0, 0, shownWidth, shownHeight);
 
         var resources = _objects.Resolve(inherited.TryGetValue("Resources", out var res) ? res : null) as PdfReadDictionary;
         // The streams of a page's /Contents array are one content stream split in parts, so the graphics state
@@ -284,9 +285,7 @@ internal sealed partial class PageInterpreter
             _body.Append('"');
             if (fill)
             {
-                _body.Append(" fill=\"");
-                SvgText.AppendColor(_body, _state.Fill.Red, _state.Fill.Green, _state.Fill.Blue);
-                _body.Append('"');
+                AppendPaint(_body, fill: true);
                 if (evenOdd) _body.Append(" fill-rule=\"evenodd\"");
             }
             else
@@ -319,9 +318,7 @@ internal sealed partial class PageInterpreter
 
     private void AppendStroke(StringBuilder builder)
     {
-        builder.Append(" stroke=\"");
-        SvgText.AppendColor(builder, _state.Stroke.Red, _state.Stroke.Green, _state.Stroke.Blue);
-        builder.Append('"');
+        AppendPaint(builder, fill: false);
         if (_state.LineWidth <= 0)
         {
             // A zero width is the thinnest line the device can draw.
@@ -394,12 +391,12 @@ internal sealed partial class PageInterpreter
                 case "i": case "ri": break; // flatness and rendering intent do not change the drawing
 
                 // Colors in device color spaces
-                case "rg": { var c = Numbers(operands, 3); _state.Fill = (c[0], c[1], c[2]); break; }
-                case "RG": { var c = Numbers(operands, 3); _state.Stroke = (c[0], c[1], c[2]); break; }
-                case "g": { var c = Numbers(operands, 1); _state.Fill = (c[0], c[0], c[0]); break; }
-                case "G": { var c = Numbers(operands, 1); _state.Stroke = (c[0], c[0], c[0]); break; }
-                case "k": { var c = Numbers(operands, 4); _state.Fill = FromCmyk(c); break; }
-                case "K": { var c = Numbers(operands, 4); _state.Stroke = FromCmyk(c); break; }
+                case "rg": { var c = Numbers(operands, 3); _state.Fill = (c[0], c[1], c[2]); SetFillSpace("DeviceRGB"); break; }
+                case "RG": { var c = Numbers(operands, 3); _state.Stroke = (c[0], c[1], c[2]); SetStrokeSpace("DeviceRGB"); break; }
+                case "g": { var c = Numbers(operands, 1); _state.Fill = (c[0], c[0], c[0]); SetFillSpace("DeviceGray"); break; }
+                case "G": { var c = Numbers(operands, 1); _state.Stroke = (c[0], c[0], c[0]); SetStrokeSpace("DeviceGray"); break; }
+                case "k": { var c = Numbers(operands, 4); _state.Fill = RenderValues.ColorOf(c); SetFillSpace("DeviceCMYK"); break; }
+                case "K": { var c = Numbers(operands, 4); _state.Stroke = RenderValues.ColorOf(c); SetStrokeSpace("DeviceCMYK"); break; }
 
                 // Path construction
                 case "m": { var p = Numbers(operands, 2); AddSegment("M", p); break; }
@@ -451,7 +448,7 @@ internal sealed partial class PageInterpreter
                 case "EMC": EndMarkedContent(); break;
 
                 default:
-                    if (!RunTextOrObject(op, operands, resources))
+                    if (!RunTextOrObject(op, operands, resources) && !RunPaint(op, operands, resources))
                         throw new PageRenderException($"The page uses the operator {Shorten(op)}, which this preview doesn't draw.");
                     break;
             }
@@ -459,9 +456,17 @@ internal sealed partial class PageInterpreter
         while (_saved.Count > baseDepth) Restore();
     }
 
-    // The PDF specification's conversion from DeviceCMYK to DeviceRGB.
-    private static (double, double, double) FromCmyk(double[] c) =>
-        (1 - Math.Min(1, c[0] + c[3]), 1 - Math.Min(1, c[1] + c[3]), 1 - Math.Min(1, c[2] + c[3]));
+    private void SetFillSpace(string space)
+    {
+        _state.FillSpace = space;
+        _state.FillPattern = null;
+    }
+
+    private void SetStrokeSpace(string space)
+    {
+        _state.StrokeSpace = space;
+        _state.StrokePattern = null;
+    }
 
     // Keeps a reason short when it quotes something from the PDF.
     private static string Shorten(string text) => text.Length <= 32 ? text : text.Substring(0, 32) + "...";

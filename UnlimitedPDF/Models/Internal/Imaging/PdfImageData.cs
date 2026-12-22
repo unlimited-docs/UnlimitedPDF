@@ -48,6 +48,26 @@ internal sealed class PdfImageData
 
     #region Methods
 
+    #region Public Methods
+
+    /// <summary>
+    /// Returns the dictionary entries of an 8-bit Flate-compressed image.
+    /// </summary>
+    /// <param name="width">The width, in pixels.</param>
+    /// <param name="height">The height, in pixels.</param>
+    /// <param name="colorSpace">The colour space, for example <c>/DeviceRGB</c>.</param>
+    /// <returns>The entries.</returns>
+    public static List<string> FlateEntries(int width, int height, string colorSpace) => new()
+    {
+        $"/Width {width}",
+        $"/Height {height}",
+        $"/ColorSpace {colorSpace}",
+        "/BitsPerComponent 8",
+        "/Filter /FlateDecode"
+    };
+
+    #endregion
+
     #region Private Methods
 
     private string ComputeContentKey()

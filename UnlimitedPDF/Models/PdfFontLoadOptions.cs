@@ -7,6 +7,7 @@ public sealed class PdfFontLoadOptions
 {
     #region Fields and Constants
 
+    private int _faceIndex;
     private long? _maxFileSize;
     private int? _weight;
 
@@ -32,6 +33,23 @@ public sealed class PdfFontLoadOptions
         {
             if (value <= 0) throw new ArgumentOutOfRangeException(nameof(value), value, "The file size limit must be greater than zero.");
             _maxFileSize = value;
+        }
+    }
+
+    /// <summary>
+    /// Gets or sets which face of a font collection (<c>.ttc</c> or <c>.otc</c>) to load, counting from 0. The default
+    /// is 0, the collection's first face; a single font file has only face 0.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Gets or sets which face of a font collection to load, counting from 0.")]
+    public int FaceIndex
+    {
+        get => _faceIndex;
+        set
+        {
+            if (value < 0) throw new ArgumentOutOfRangeException(nameof(value), value, "The face index must be 0 or more.");
+            _faceIndex = value;
         }
     }
 

@@ -6,6 +6,13 @@ namespace UnlimitedPDF.Models.Internal;
 /// </summary>
 internal sealed class PdfRawObject : PdfObject
 {
+    #region Fields and Constants
+
+    // The stream dictionary's own entries, written before /Length and /Filter; empty for most library streams.
+    private string _entries = string.Empty;
+
+    #endregion
+
     #region Constructors and Finalizers
 
     /// <summary>
@@ -29,16 +36,18 @@ internal sealed class PdfRawObject : PdfObject
     #region Public Methods
 
     /// <summary>
-    /// Creates a stream the library writes itself, such as a <c>ToUnicode</c> map or a stream the page importer adds
-    /// (WR-042). It keeps the unpacked bytes, so each save writes it compressed or plain with
-    /// <see cref="ApplyCompression"/>. Until then it is written plain.
+    /// Creates a stream the library writes itself, such as a <c>ToUnicode</c> map, a stream the page importer adds, or
+    /// a drawing surface's soft-mask group or tiling pattern (WR-042). It keeps the unpacked bytes, so each save writes
+    /// it compressed or plain with <see cref="ApplyCompression"/>. Until then it is written plain.
     /// </summary>
     /// <param name="objectNumber">The object number in the document being written.</param>
     /// <param name="data">The stream's unpacked bytes.</param>
+    /// <param name="entries">The stream dictionary's entries other than <c>/Length</c> and <c>/Filter</c>, for
+    /// example <c>/Type /XObject /Subtype /Form</c>, or empty.</param>
     /// <returns>The object.</returns>
-    public static PdfRawObject LibraryStream(int objectNumber, byte[] data)
+    public static PdfRawObject LibraryStream(int objectNumber, byte[] data, string entries = "")
     {
-        var stream = new PdfRawObject(objectNumber, Array.Empty<byte>());
+        var stream = new PdfRawObject(objectNumber, Array.Empty<byte>()) { _entries = entries.Trim() };
         stream.SetLibraryStream(data);
         return stream;
     }
@@ -54,7 +63,8 @@ internal sealed class PdfRawObject : PdfObject
         if (UnpackedStreamData is not { } data) return;
         var written = compress ? FlateEncoder.Compress(data) : data;
         var length = written.Length.ToString(CultureInfo.InvariantCulture);
-        Body = Encoding.ASCII.GetBytes(compress ? $"<< /Length {length} /Filter {FlateEncoder.FilterName} >>" : $"<< /Length {length} >>");
+        string entries = _entries.Length > 0 ? _entries + " " : string.Empty;
+        Body = Encoding.ASCII.GetBytes(compress ? $"<< {entries}/Length {length} /Filter {FlateEncoder.FilterName} >>" : $"<< {entries}/Length {length} >>");
         StreamData = written;
     }
 

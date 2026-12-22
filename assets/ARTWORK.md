@@ -66,8 +66,9 @@ Released under Apache-2.0 with the rest of the repository (PR-011). Their dimens
 | `originals/gallery/document-pack.png` | 1479 x 2092 | Document packs (`playground/merge/document-packs`) |
 | `originals/gallery/headers-and-footers.png` | 1479 x 2092 | Headers and footers (`playground/create/headers-and-footers`) |
 | `originals/gallery/fonts-and-languages.png` | 1479 x 2092 | Fonts and languages (French) (`playground/languages/fonts-and-languages`) |
-| `originals/gallery/right-to-left.png` | 1479 x 2092 | Right-to-left documents (Arabic) (`playground/languages/right-to-left-documents`); added 2026-11-25 for 65-right-to-left-scripts CR-001: the first page of the PDF the demo builds with its default input and the included fonts, rendered by the Windows built-in PDF renderer (`Windows.Data.Pdf`) at 1479 x 2092 instead of a browser capture |
+| `originals/gallery/right-to-left.png` | 1479 x 2092 | Right-to-left documents (Arabic) (`playground/languages/right-to-left-documents`); added 2026-11-25 for 65-right-to-left-scripts CR-001: the first page of the PDF the demo builds with its default input and the included fonts, rendered by the operating system's built-in PDF renderer at 1479 x 2092 instead of a browser capture |
 | `originals/gallery/html-to-pdf.png` | 1479 x 2092 | HTML to PDF (`playground/html/html-to-pdf`) |
+| `originals/gallery/drawing.png` | 1479 x 1143 | Drawing (`playground/create/drawing`); added 2026-12-14 for 26120601-drawing-api-for-page-layout-export: the first page (440 x 340 pt) of the PDF the demo's console program writes with its default input, `dock.jpg`, and the included Noto Sans, rendered by the operating system's built-in PDF renderer at 1479 pixels wide, as for the right-to-left picture |
 | `originals/gallery/images.png` | 1479 x 2092 | Images (`playground/create/images`) |
 | `originals/gallery/inventory-report.png` | 1479 x 2092 | Inventory report (`playground/documents/inventory-report`) |
 | `originals/gallery/joined.png` | 1479 x 2092 | Join files, the two joined files' first pages laid over each other (`playground/merge/join-files`) |
@@ -107,8 +108,11 @@ Sample and invoice show the top of their page only (30% and 56%), where all thei
 | `originals/readme/split.png` | 1672 x 456 | Split PDFs (`chapters/report-1.pdf` and `report-2.pdf`) |
 | `originals/readme/extract.png` | 1672 x 456 | Extract and remove pages (`summary.pdf` and `cover-and-sign-off.pdf`), see below |
 | `originals/readme/html-to-pdf.png` | 832 x 1148 | HTML to PDF (`invoice.pdf`) |
+| `originals/readme/drawing.png` | 832 x 659 | Drawing (`drawing.pdf`), see below |
 
 The Extract and remove pages screenshot (20-extract-pages, 2026-11-18) shows the two files that section's example writes from the same `report.pdf` as the Split PDFs screenshot (the "Headers, footers & flow" example with 330 rows, 10 pages): `summary.pdf` (pages 10, 1, 2, and 3) and `cover-and-sign-off.pdf` (pages 1 and 10). It was made the way the Extract pages and Remove pages card pictures were, because a headless browser does not draw its built-in PDF viewer: each page was drawn by the library's own preview renderer and laid out like the Split PDFs screenshot (light gray background, thin page borders, a caption under each page), then captured with a headless browser at 1.5 device pixels per CSS pixel and cropped to 1672 x 456. Its copy was made by `New-DerivedImages.ps1`; the other copies the script rewrote with different bytes were left as committed.
+
+The Drawing screenshot (26120601-drawing-api-for-page-layout-export, 2026-12-14) shows `drawing.pdf`, which that section's example writes when it runs as written, with the demo app's `images/dock.jpg` as its `photo.jpg` and `fonts/NotoSans-Regular.ttf` as its font. The page was drawn by the operating system's built-in PDF renderer at 760 pixels wide and laid on the light gray background with a thin border, as the other one-page screenshots are, at 832 x 659. Its copy was made by `New-DerivedImages.ps1`; the other copies the script rewrote with different bytes were left as committed.
 
 ## README screenshot grid added 2026-11-26
 
@@ -159,6 +163,7 @@ Copies as of 2026-11-06 (two runs produce byte-identical files; the 2026-11-04 c
 | `UnlimitedPDF.Demos.BlazorWasm/wwwroot/images/gallery/cover-and-ranges-320.jpg` | `originals/gallery/cover-and-ranges.png` | 320 x 453 | 5,625 | Scenario card |
 | `UnlimitedPDF.Demos.BlazorWasm/wwwroot/images/gallery/document-pack-320.jpg` | `originals/gallery/document-pack.png` | 320 x 453 | 5,905 | Scenario card |
 | `UnlimitedPDF.Demos.BlazorWasm/wwwroot/images/gallery/headers-and-footers-320.jpg` | `originals/gallery/headers-and-footers.png` | 320 x 453 | 37,977 | Scenario card |
+| `UnlimitedPDF.Demos.BlazorWasm/wwwroot/images/gallery/drawing-320.jpg` | `originals/gallery/drawing.png` | 320 x 247, JPEG quality 90 | 14,332 | Scenario card |
 | `UnlimitedPDF.Demos.BlazorWasm/wwwroot/images/gallery/fonts-and-languages-320.jpg` | `originals/gallery/fonts-and-languages.png` | 320 x 453 | 14,635 | Scenario card |
 | `UnlimitedPDF.Demos.BlazorWasm/wwwroot/images/gallery/right-to-left-320.jpg` | `originals/gallery/right-to-left.png` | 320 x 453 | 13,861 | Scenario card |
 | `UnlimitedPDF.Demos.BlazorWasm/wwwroot/images/gallery/html-to-pdf-320.jpg` | `originals/gallery/html-to-pdf.png` | 320 x 453 | 16,800 | Scenario card |
@@ -183,6 +188,7 @@ Copies as of 2026-11-06 (two runs produce byte-identical files; the 2026-11-04 c
 | `assets/derived/readme/split.jpg` | `originals/readme/split.png` | 1672 x 456, JPEG quality 90 | 157,268 | docs/guides and nuget/README.md screenshot |
 | `assets/derived/readme/extract.jpg` | `originals/readme/extract.png` | 1672 x 456, JPEG quality 90 | 162,570 | docs/guides and nuget/README.md screenshot |
 | `assets/derived/readme/html-to-pdf.jpg` | `originals/readme/html-to-pdf.png` | 832 x 1148, JPEG quality 90 | 77,154 | docs/guides and nuget/README.md screenshot |
+| `assets/derived/readme/drawing.jpg` | `originals/readme/drawing.png` | 832 x 659, JPEG quality 90 | 53,883 | docs/guides and nuget/README.md screenshot |
 | `assets/derived/readme/gallery/invoice.jpg` | `originals/gallery/invoice.png` | 360 x 509, JPEG quality 90 | 25,573 | README.md screenshot grid |
 | `assets/derived/readme/gallery/tables.jpg` | `originals/gallery/tables.png` | 360 x 509, JPEG quality 90 | 14,481 | README.md screenshot grid |
 | `assets/derived/readme/gallery/images.jpg` | `originals/gallery/images.png` | 360 x 509, JPEG quality 90 | 12,862 | README.md screenshot grid |
