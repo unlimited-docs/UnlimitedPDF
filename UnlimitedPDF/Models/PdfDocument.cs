@@ -463,8 +463,12 @@ public class PdfDocument
 
             if (now.Page == query.PageNumber && Math.Abs(now.Value - query.Value) <= 1e-6) continue;
 
+            // Only a read taken before any page or flow item depends on the size and orientation set then; every later
+            // one uses its page's own (WR-045).
+            bool pageChanged = query.CallerPages == 0 && query.FlowCount == 0 && rootIndex >= 0 && roots[rootIndex].Size != query.PageSize;
+
             string cause;
-            if (query.Settings != settings)
+            if (pageChanged || query.Settings != settings)
             {
                 cause = "the page layout settings (the page size, orientation, a margin, band height, body margin, or page settings) changed";
             }
@@ -1246,8 +1250,6 @@ public class PdfDocument
 
     private string SettingsSignature() => string.Join(
         ";",
-        PageSize.ToString(),
-        PageOrientation.ToString(),
         PdfNumber.Format(MarginTop),
         PdfNumber.Format(MarginBottom),
         PdfNumber.Format(MarginLeft),
@@ -1591,6 +1593,9 @@ public class PdfDocument
     [Description("Gets or sets whether saving compresses the page content and other streams the library writes. The default is true.")]
     public bool CompressStreams { get; set; } = true;
 
+    // The dimensions a page added now takes: the page size, turned when an orientation is set (WR-001, WR-045).
+    private PageDimensions CurrentPageDimensions => PageDimensions.From(PageSize, _pageOrientation);
+
     /// <summary>
     /// Gets or sets whether saving fails with <see cref="PdfTextException"/>, before anything is written, when text
     /// added through <see cref="PdfPage.AddText(string, double, double, double)"/>, headers, footers, the body flow,
@@ -1707,9 +1712,6 @@ public class PdfDocument
     /// null for none; extract and remove set it (WR-040). Read at the first save.
     /// </summary>
     internal PdfFile? MetadataSource { get; set; }
-
-    // The dimensions a page added now takes: the page size, turned when an orientation is set (WR-001, WR-045).
-    private PageDimensions CurrentPageDimensions => PageDimensions.From(PageSize, _pageOrientation);
 
     // Whether any part of the page layout API is in use. A document that uses none of it keeps its output (WR-030).
     private bool UsesLayout =>

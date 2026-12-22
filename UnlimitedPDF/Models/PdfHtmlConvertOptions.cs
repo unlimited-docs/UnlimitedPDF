@@ -15,6 +15,7 @@ public sealed class PdfHtmlConvertOptions
     private double _marginLeft = DefaultMargin;
     private double _marginRight = DefaultMargin;
     private double _marginTop = DefaultMargin;
+    private PdfPageOrientation? _pageOrientation;
 
     #endregion
 
@@ -85,12 +86,6 @@ public sealed class PdfHtmlConvertOptions
     }
 
     /// <summary>
-    /// Gets the orientation the caller set, or null when none was: the converted document then keeps the page size's
-    /// own shape (WR-045).
-    /// </summary>
-    internal PdfPageOrientation? ChosenPageOrientation { get; private set; }
-
-    /// <summary>
     /// Gets or sets the page orientation; the converted document's <see cref="PdfDocument.PageOrientation"/> (WR-045).
     /// Until it is set, the page size keeps its own shape, and this returns that shape:
     /// <see cref="PdfPageOrientation.Landscape"/> for <see cref="PdfPageSize.Ledger"/>,
@@ -101,11 +96,11 @@ public sealed class PdfHtmlConvertOptions
     [Description("Gets or sets the page orientation of the converted document.")]
     public PdfPageOrientation PageOrientation
     {
-        get => ChosenPageOrientation ?? PageSize.OwnOrientation();
+        get => _pageOrientation ?? PageSize.OwnOrientation();
         set
         {
             Guard.Defined(value, nameof(value));
-            ChosenPageOrientation = value;
+            _pageOrientation = value;
         }
     }
 

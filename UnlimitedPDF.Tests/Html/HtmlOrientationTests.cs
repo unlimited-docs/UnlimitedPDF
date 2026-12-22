@@ -12,6 +12,7 @@ public class HtmlOrientationTests
 
     private const string A4Landscape = "[0 0 841.89 595.28]";
     private const string A4Portrait = "[0 0 595.28 841.89]";
+    private const string Word = "1234567890";
 
     #endregion
 
@@ -55,7 +56,8 @@ public class HtmlOrientationTests
         var rows = string.Concat(Enumerable.Range(1, 80).Select(i =>
             $"<tr><td style=\"width: 350pt\">Item {i}</td><td style=\"width: 350pt\">Value {i}</td></tr>"));
         string source = "<style>body { margin: 0 } table { border-collapse: collapse } td { padding: 0; background-color: #dddddd }</style>"
-            + $"<table style=\"width: 700pt\">{rows}</table>";
+            + $"<table style=\"width: 700pt\">{rows}</table>"
+            + "<p style=\"margin: 0; font-family: Helvetica; font-size: 10pt\">" + string.Join(" ", Enumerable.Repeat(Word, 60)) + "</p>";
         byte[] converted = Convert(source, new PdfHtmlConvertOptions { PageOrientation = PdfPageOrientation.Landscape });
 
         var byHand = new PdfDocument(PdfPageSize.A4, PdfPageOrientation.Landscape) { MarginTop = 36, MarginBottom = 36, MarginLeft = 36, MarginRight = 36 };
@@ -71,7 +73,12 @@ public class HtmlOrientationTests
             var cells = page.LayoutRectangles();
             Assert.InRange(cells.Max(cell => cell.X + cell.Width), 730, 841.89 - 36);
         });
-        Assert.Equal(160, pages.Sum(page => page.LayoutTexts().Count));
+        Assert.Equal(160, pages.Sum(page => page.LayoutTexts().Count(text => !text.Text.Contains(Word, StringComparison.Ordinal))));
+
+        // The paragraph wraps, at the landscape width: ten digits of 10 point Helvetica are 55.6 wide and a space 2.78,
+        // so 13 words fit in 769.89 and 9 in a portrait body's 523.28.
+        var lines = pages.SelectMany(page => page.LayoutTexts()).Where(text => text.Text.Contains(Word, StringComparison.Ordinal)).ToList();
+        Assert.Equal(new[] { 13, 13, 13, 13, 8 }, lines.Select(line => line.Text.Trim().Split(' ').Length));
     }
 
     [Fact]

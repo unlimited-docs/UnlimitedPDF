@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-
 namespace UnlimitedPDF.Tests;
 
 /// <summary>
@@ -53,7 +51,7 @@ public sealed class ReadmeOrientationExampleTests : IDisposable
         const string fence = "```cs\n";
         int start = guide.IndexOf(fence, StringComparison.Ordinal) + fence.Length;
         string code = guide[start..guide.IndexOf("```", start, StringComparison.Ordinal)];
-        var compiled = Source().Split('\n').Select(line => line.Trim()).ToHashSet();
+        var compiled = RepositoryDocs.Read(Path.Combine("UnlimitedPDF.Tests", "ReadmeOrientationExampleTests.cs")).Split('\n').Select(line => line.Trim()).ToHashSet();
         Assert.All(
             code.Split('\n').Where(line => line.Length > 0 && line != "using UnlimitedPDF;"),
             line => Assert.Contains(line.Replace("Save(\"landscape-and-portrait.pdf\")", "Save(At(\"landscape-and-portrait.pdf\"))", StringComparison.Ordinal), compiled));
@@ -62,6 +60,8 @@ public sealed class ReadmeOrientationExampleTests : IDisposable
         Assert.StartsWith("Available from UnlimitedPDF 1.3.0.\n", guide, StringComparison.Ordinal);
         Assert.Contains("- [Portrait and landscape](#portrait-and-landscape)", nuget, StringComparison.Ordinal);
         Assert.Contains("portrait and landscape pages (from 1.3.0)", RepositoryDocs.Read("README.md"), StringComparison.Ordinal);
+        Assert.Contains("- Portrait and landscape pages, from 1.3.0 (not in 1.2.0): ", RepositoryDocs.Read(Path.Combine("UnlimitedPDF.Demos.BlazorWasm", "wwwroot", "llms.txt")), StringComparison.Ordinal);
+        Assert.Contains("It needs UnlimitedPDF 1.3.0 or later.", RepositoryDocs.Read(Path.Combine("UnlimitedPDF.Demos.BlazorWasm", "Programs", "TextBasicsProgram.cs")), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -74,12 +74,6 @@ public sealed class ReadmeOrientationExampleTests : IDisposable
         Assert.Contains("https://github.com/unlimited-docs/UnlimitedPDF/pull/81", entry, StringComparison.Ordinal);
         Assert.Contains("[@pallu](https://github.com/pallu)", entry, StringComparison.Ordinal);
     }
-
-    #endregion
-
-    #region Private Methods
-
-    private static string Source([CallerFilePath] string file = "") => File.ReadAllText(file).Replace("\r\n", "\n", StringComparison.Ordinal);
 
     #endregion
 

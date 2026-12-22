@@ -88,10 +88,7 @@ public class GoldenOutputTests
         Assert.True(pages[2].Shows("No."), "the header row repeats on the continuation page");
         Assert.True(pages[2].Shows("Site 40"));
 
-        using var culture = new CultureScope("de-DE");
-        var document = GoldenDocuments.BuildOrientationMixed();
-        document.CompressStreams = false;
-        Assert.Equal(golden, PdfPageReader.SaveBytes(document));
+        Assert.Equal(golden, GoldenDocuments.Build(GoldenDocuments.OrientationMixed, culture: "de-DE"));
     }
 
     #endregion

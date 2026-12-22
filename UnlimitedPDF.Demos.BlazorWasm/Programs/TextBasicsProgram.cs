@@ -1,5 +1,5 @@
 // Text and pages: a page size and orientation, text at a chosen position, and several pages.
-// A complete console program: it writes text-and-pages.pdf.
+// A complete console program: it writes text-and-pages.pdf. It needs UnlimitedPDF 1.3.0 or later.
 //
 // Run it:
 //   1. dotnet new console -n TextBasicsExample

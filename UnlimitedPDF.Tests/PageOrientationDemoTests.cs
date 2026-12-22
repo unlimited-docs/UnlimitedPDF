@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using UnlimitedPDF.Demos.BlazorWasm.Samples;
 using UnlimitedPDF.Demos.BlazorWasm.Samples.Inputs;
 using UnlimitedPDF.Demos.BlazorWasm.Services.Tools;
@@ -48,7 +47,7 @@ public class PageOrientationDemoTests
     }
 
     [Theory]
-    [MemberData(nameof(Sizes))]
+    [MemberData(nameof(PageOrientationTests.Sizes), MemberType = typeof(PageOrientationTests))]
     public void The_default_text_is_on_the_page_for_every_size_and_orientation(PdfPageSize size)
     {
         foreach (var orientation in Enum.GetValues<PdfPageOrientation>())
@@ -71,6 +70,28 @@ public class PageOrientationDemoTests
         input.ChangePage(PdfPageSize.A4, PdfPageOrientation.Landscape);
 
         AssertTextOnPage(input, expected);
+
+        // It goes back to its own distance from the top, not to the one it was held at.
+        input.ChangePage(PdfPageSize.A4, PdfPageOrientation.Portrait);
+        AssertTextOnPage(input, y);
+    }
+
+    [Fact]
+    public void Many_changes_do_not_move_the_text_and_a_typed_position_counts_from_then_on()
+    {
+        var input = new TextBasicsInput();
+        for (int i = 0; i < 50; i++)
+        {
+            input.ChangePage(PdfPageSize.A1, PdfPageOrientation.Landscape);
+            input.ChangePage(PdfPageSize.A0, PdfPageOrientation.Portrait);
+            input.ChangePage(PdfPageSize.A4, PdfPageOrientation.Portrait);
+        }
+        AssertTextOnPage(input, 760);
+
+        input.ChangePage(PdfPageSize.A4, PdfPageOrientation.Landscape);
+        input.Y = 400;
+        input.ChangePage(PdfPageSize.A4, PdfPageOrientation.Portrait);
+        AssertTextOnPage(input, 647);
     }
 
     [Fact]
@@ -81,27 +102,39 @@ public class PageOrientationDemoTests
         input.ChangePage(PdfPageSize.A4, PdfPageOrientation.Landscape);
 
         Assert.Equal(10, input.Y);
+        input.ChangePage(PdfPageSize.A4, PdfPageOrientation.Portrait);
+        Assert.Equal(10, input.Y);
     }
 
     [Theory]
-    [InlineData("Pages/Tools/HtmlToPdfTool.razor", "html-orientation", "_orientation == orientation")]
-    [InlineData("Pages/Playground/Create/TextAndPages.razor", "page-orientation", "_input.PageOrientation == orientation")]
-    public void The_control_is_a_named_group_of_buttons_that_say_which_is_pressed(string file, string label, string pressed)
+    [InlineData("Pages/Tools/HtmlToPdfTool.razor", "html-orientation", "_orientation == orientation", "_orientation = orientation")]
+    [InlineData("Pages/Playground/Create/TextAndPages.razor", "page-orientation", "_input.PageOrientation == orientation", "SetOrientation(orientation)")]
+    public void The_control_is_a_named_group_of_buttons_that_say_which_is_pressed(string file, string label, string pressed, string clicked)
     {
-        string page = File.ReadAllText(DemosPath(file)).Replace("\r\n", "\n");
+        string page = DemosFile(file);
 
         int size = page.IndexOf("Page size", StringComparison.Ordinal);
         int orientation = page.IndexOf($"<span class=\"field-label\" id=\"{label}\">Orientation</span>", StringComparison.Ordinal);
         Assert.InRange(orientation, size + 1, int.MaxValue);
         Assert.Contains($"<div class=\"segmented\" role=\"group\" aria-labelledby=\"{label}\">", page, StringComparison.Ordinal);
-        Assert.Contains($"aria-pressed=\"@({pressed} ? \"true\" : \"false\")\"", page, StringComparison.Ordinal);
+        Assert.Contains($"aria-pressed=\"@({pressed} ? \"true\" : \"false\")\" @onclick=\"() => {clicked}\">", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Choosing_an_orientation_in_the_demo_says_the_shown_pdf_is_out_of_date()
+    {
+        // A button raises no input event, so the page is told (as Images and Tables tell it).
+        string page = DemosFile("Pages/Playground/Create/TextAndPages.razor");
+
+        Assert.Contains("<SamplePage @ref=\"_page\"", page, StringComparison.Ordinal);
+        Assert.Matches(@"void SetOrientation\(PdfPageOrientation orientation\)\s*\{\s*_input\.ChangePage\(_input\.PageSize, orientation\);\s*_page\?\.NotifyInputsChanged\(\);", page);
     }
 
     [Fact]
     public void The_images_tool_has_no_orientation_choice()
     {
         // D-013.
-        Assert.DoesNotContain("Orientation", File.ReadAllText(DemosPath("Pages/Tools/ImagesToPdfTool.razor")), StringComparison.Ordinal);
+        Assert.DoesNotContain("Orientation", DemosFile("Pages/Tools/ImagesToPdfTool.razor"), StringComparison.Ordinal);
     }
 
     #endregion
@@ -122,24 +155,9 @@ public class PageOrientationDemoTests
         Assert.InRange(input.Y - input.FontSize - 14, 4, height);
     }
 
-    private static string DemosPath(string file, [CallerFilePath] string testFile = "") =>
-        Path.Combine(Path.GetDirectoryName(testFile)!, "..", "UnlimitedPDF.Demos.BlazorWasm", file);
+    private static string DemosFile(string file) => RepositoryDocs.Read(Path.Combine("UnlimitedPDF.Demos.BlazorWasm", file));
 
     #endregion
-
-    #endregion
-
-    #region Properties, Indexers
-
-    public static TheoryData<PdfPageSize> Sizes
-    {
-        get
-        {
-            var data = new TheoryData<PdfPageSize>();
-            foreach (var size in Enum.GetValues<PdfPageSize>()) data.Add(size);
-            return data;
-        }
-    }
 
     #endregion
 }

@@ -5,8 +5,16 @@
 /// </summary>
 public static class PdfPageSizeExtensions
 {
+    #region Fields and Constants
+
     // Default PPI (points per inch) used in PDF measurements
     private const double DefaultPPI = 72.0;
+
+    #endregion
+
+    #region Methods
+
+    #region Public Methods
 
     /// <summary>
     /// Returns the width and height of a page size, in points (1/72 in).
@@ -64,6 +72,10 @@ public static class PdfPageSizeExtensions
             : (Math.Min(width, height), Math.Max(width, height));
     }
 
+    #endregion
+
+    #region Internal Methods
+
     /// <summary>
     /// Returns the orientation a page size has when none is chosen: Ledger is listed wide and every other size tall
     /// (WR-045). It never throws, so a property can read it.
@@ -72,4 +84,8 @@ public static class PdfPageSizeExtensions
     /// <returns>The size's own orientation.</returns>
     internal static PdfPageOrientation OwnOrientation(this PdfPageSize pageSize) =>
         pageSize == PdfPageSize.Ledger ? PdfPageOrientation.Landscape : PdfPageOrientation.Portrait;
+
+    #endregion
+
+    #endregion
 }

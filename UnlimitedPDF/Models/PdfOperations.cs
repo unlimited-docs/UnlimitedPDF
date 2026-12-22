@@ -600,14 +600,13 @@ public static class PdfOperations
     {
         if (html is null) throw new ArgumentNullException(nameof(html));
         options ??= new PdfHtmlConvertOptions();
-        var document = new PdfDocument(options.PageSize)
+        var document = new PdfDocument(options.PageSize, options.PageOrientation)
         {
             MarginTop = options.MarginTop,
             MarginBottom = options.MarginBottom,
             MarginLeft = options.MarginLeft,
             MarginRight = options.MarginRight
         };
-        if (options.ChosenPageOrientation is { } orientation) document.PageOrientation = orientation;
         foreach (var font in options.FontFallback) document.FontFallback.Add(font);
         document.Body.AddHtml(html, headingBookmarks: options.HeadingBookmarks);
         return document;

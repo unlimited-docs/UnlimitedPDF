@@ -95,8 +95,8 @@ public class PublicSurfaceTests
     [Fact]
     public void Members_new_in_1_3_0_record_their_version_and_a_description()
     {
-        // The drawing story's additions (AC-15, PR-003): every member of its new types, and its new members on
-        // existing types, first ship in 1.3.0 and say what they do.
+        // The additions of the drawing story (AC-15, PR-003) and of page orientation (WR-045): every member of the new
+        // types, and the new members on existing types, first ship in 1.3.0 and say what they do.
         var newTypes = new[]
         {
             typeof(PdfPageDrawing), typeof(PdfPath), typeof(PdfMatrix), typeof(PdfStrokeStyle), typeof(PdfGradient),
@@ -115,6 +115,10 @@ public class PublicSurfaceTests
                 typeof(PdfImage).GetMethod(nameof(PdfImage.FromPixels))!,
                 typeof(PdfFont).GetMethod(nameof(PdfFont.GetEmbeddingPermission))!,
                 typeof(PdfFontLoadOptions).GetProperty(nameof(PdfFontLoadOptions.FaceIndex))!,
+                typeof(PdfDocument).GetConstructor(new[] { typeof(PdfPageSize), typeof(PdfPageOrientation) })!,
+                typeof(PdfDocument).GetProperty(nameof(PdfDocument.PageOrientation))!,
+                typeof(PdfHtmlConvertOptions).GetProperty(nameof(PdfHtmlConvertOptions.PageOrientation))!,
+                typeof(PdfPageSizeExtensions).GetMethod(nameof(PdfPageSizeExtensions.ToDimensions), new[] { typeof(PdfPageSize), typeof(PdfPageOrientation) })!,
             })
             .Concat(new[] { "Title", "Author", "Subject", "Keywords", "Creator", "CreationDate", "ModificationDate", "Language" }
                 .Select(name => (MemberInfo)typeof(PdfDocument).GetProperty(name)!))
@@ -180,7 +184,7 @@ public class PublicSurfaceTests
     public void Methods_have_their_1_0_0_parameter_order(Type type, string name, string parameters)
     {
         // The 1.1.0 caller-font overloads are checked by Font_overloads_take_the_font_after_the_text, and the 1.3.0
-        // orientation overload by Orientation_arrives_as_additions_with_a_version_and_a_description.
+        // orientation overload by the recorded surface (Fixtures/public-surface.txt).
         var method = Assert.Single(type.GetMethods(PublicMembers), m => m.Name == name && !TakesFont(m) && !TakesOptions(m) && !TakesOrientation(m));
         Assert.Equal(parameters, ParameterNames(method));
     }
@@ -214,32 +218,14 @@ public class PublicSurfaceTests
     }
 
     [Fact]
-    public void Orientation_arrives_as_additions_with_a_version_and_a_description()
+    public void Orientation_leaves_what_apps_compiled_against_1_2_0_call()
     {
-        // TS-36: what apps compiled against 1.2.0 call is still there, with the same parameters (WR-045).
+        // TS-36 (WR-045); the additions are in the recorded surface and in Members_new_in_1_3_0 (TS-37).
         var sizeOnly = typeof(PdfDocument).GetConstructor(new[] { typeof(PdfPageSize) });
         Assert.NotNull(sizeOnly);
         Assert.Equal(PdfPageSize.A4, (PdfPageSize)sizeOnly!.GetParameters().Single().RawDefaultValue!);
         var dimensions = typeof(PdfPageSizeExtensions).GetMethod(nameof(PdfPageSizeExtensions.ToDimensions), new[] { typeof(PdfPageSize) });
         Assert.Equal(typeof((double, double)), dimensions?.ReturnType);
-
-        // TS-37: the additions.
-        var constructor = typeof(PdfDocument).GetConstructor(new[] { typeof(PdfPageSize), typeof(PdfPageOrientation) })!;
-        var turned = typeof(PdfPageSizeExtensions).GetMethod(nameof(PdfPageSizeExtensions.ToDimensions), new[] { typeof(PdfPageSize), typeof(PdfPageOrientation) })!;
-        var property = typeof(PdfDocument).GetProperty(nameof(PdfDocument.PageOrientation))!;
-        var option = typeof(PdfHtmlConvertOptions).GetProperty(nameof(PdfHtmlConvertOptions.PageOrientation))!;
-        Assert.Equal("pageSize,pageOrientation", ParameterNames(constructor));
-        Assert.All(constructor.GetParameters(), parameter => Assert.False(parameter.IsOptional));
-        Assert.Equal("pageSize,pageOrientation", ParameterNames(turned));
-        Assert.Equal(typeof(PdfPageOrientation), property.PropertyType);
-        Assert.Equal(typeof(PdfPageOrientation), option.PropertyType);
-        Assert.Equal(new[] { "Portrait", "Landscape" }, Enum.GetNames(typeof(PdfPageOrientation)));
-        Assert.All(new MemberInfo[] { constructor, turned, property, option }, member =>
-        {
-            Assert.Equal("1.3.0", VersionOf(member));
-            Assert.False(string.IsNullOrWhiteSpace(member.GetCustomAttribute<DescriptionAttribute>()?.Description));
-        });
-        Assert.Equal(2, typeof(PdfDocument).GetMethods(PublicMembers).Count(m => m.Name == nameof(PdfDocument.AddPage)));
     }
 
     [Fact]

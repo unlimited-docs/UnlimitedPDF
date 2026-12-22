@@ -13,6 +13,7 @@ public class PageOrientationLayoutTests
 
     private const double LandscapeHeight = 595.28;
     private const double LandscapeWidth = 841.89;
+    private const string A4Portrait = "[0 0 595.28 841.89]";
     private const string LandscapeBox = "[0 0 841.89 595.28]";
     private const double LineHeight = 14.4;
     private const int Precision = 2;
@@ -108,6 +109,7 @@ public class PageOrientationLayoutTests
             var page = PdfPageReader.Save(document).Single();
             var filled = page.FilledRectangles().Concat(page.LayoutRectangles()).ToList();
             Assert.NotEmpty(filled);
+            Assert.Equal(LandscapeBox, page.MediaBox);
             Assert.Equal(40, filled.Min(r => r.X), Precision);
             Assert.Equal(LandscapeWidth - 40, filled.Max(r => r.X + r.Width), Precision);
         }
@@ -171,6 +173,39 @@ public class PageOrientationLayoutTests
     }
 
     [Fact]
+    public void A_read_made_wrong_by_an_orientation_that_was_changed_back_still_names_the_settings()
+    {
+        // AC-07: the page is landscape and the document portrait again, and nothing else was added.
+        var document = new PdfDocument();
+        _ = document.Body.RemainingHeight;
+        document.PageOrientation = PdfPageOrientation.Landscape;
+        document.AddPage();
+        document.PageOrientation = PdfPageOrientation.Portrait;
+
+        var error = Assert.Throws<InvalidOperationException>(() => PdfPageReader.SaveBytes(document));
+
+        Assert.Contains("the page layout settings", error.Message);
+    }
+
+    [Fact]
+    public void An_orientation_change_for_later_pages_is_not_blamed_for_a_table_that_grew()
+    {
+        var document = new PdfDocument();
+        document.AddPage();
+        var table = document.Body.AddTable(200);
+        table.AddColumn();
+        table.AddRow();
+        _ = document.Body.RemainingHeight;
+        document.PageOrientation = PdfPageOrientation.Landscape;
+        document.AddPage();
+        table.AddRow();
+
+        var error = Assert.Throws<InvalidOperationException>(() => PdfPageReader.SaveBytes(document));
+
+        Assert.Contains("flow item 1 (table) changed its layout", error.Message);
+    }
+
+    [Fact]
     public void Imported_pages_keep_their_boxes_and_flow_after_them_is_landscape()
     {
         // TS-26.
@@ -185,6 +220,24 @@ public class PageOrientationLayoutTests
 
         Assert.Equal(new[] { "[0 0 612 792]", "[0 0 612 792]", LandscapeBox, LandscapeBox }, pages.Select(p => p.MediaBox));
         Assert.All(pages.Skip(2).SelectMany(p => p.LayoutTexts()), line => Assert.InRange(line.Baseline, 40, LandscapeHeight - 40));
+    }
+
+    [Theory]
+    [InlineData(false, A4Portrait)]
+    [InlineData(true, LandscapeBox)]
+    public void Flow_right_after_an_import_takes_the_orientation_set_at_the_import_as_the_guide_says(bool addsPage, string expected)
+    {
+        var cover = new PdfDocument(PdfPageSize.Letter);
+        cover.AddPage();
+        var document = new PdfDocument();
+        document.AddPages(PdfFile.FromBytes(PdfPageReader.SaveBytes(cover)));
+        document.PageOrientation = PdfPageOrientation.Landscape;
+        if (addsPage) document.AddPage();
+        document.Body.AddText("flow");
+
+        var pages = PdfPageReader.Save(document);
+
+        Assert.Equal(new[] { "[0 0 612 792]", expected }, pages.Select(p => p.MediaBox));
     }
 
     [Fact]
