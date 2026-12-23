@@ -2,7 +2,7 @@ namespace UnlimitedPDF;
 
 /// <summary>
 /// Options for <see cref="PdfOperations.ConvertHtml(PdfHtml, string, PdfHtmlConvertOptions?)"/> (WR-038): the page
-/// size, the four page margins, and whether headings become bookmarks.
+/// size and orientation, the four page margins, and whether headings become bookmarks.
 /// </summary>
 public sealed class PdfHtmlConvertOptions
 {
@@ -15,6 +15,7 @@ public sealed class PdfHtmlConvertOptions
     private double _marginLeft = DefaultMargin;
     private double _marginRight = DefaultMargin;
     private double _marginTop = DefaultMargin;
+    private PdfPageOrientation? _pageOrientation;
 
     #endregion
 
@@ -82,6 +83,25 @@ public sealed class PdfHtmlConvertOptions
     {
         get => _marginTop;
         set => _marginTop = Margin(value, nameof(MarginTop));
+    }
+
+    /// <summary>
+    /// Gets or sets the page orientation; the converted document's <see cref="PdfDocument.PageOrientation"/> (WR-045).
+    /// Until it is set, the page size keeps its own shape, and this returns that shape:
+    /// <see cref="PdfPageOrientation.Landscape"/> for <see cref="PdfPageSize.Ledger"/>,
+    /// <see cref="PdfPageOrientation.Portrait"/> for every other size. A CSS <c>@page</c> rule does not change it.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a defined orientation.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Gets or sets the page orientation of the converted document.")]
+    public PdfPageOrientation PageOrientation
+    {
+        get => _pageOrientation ?? PageSize.OwnOrientation();
+        set
+        {
+            Guard.Defined(value, nameof(value));
+            _pageOrientation = value;
+        }
     }
 
     /// <summary>

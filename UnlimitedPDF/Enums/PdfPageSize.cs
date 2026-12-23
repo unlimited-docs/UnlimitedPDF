@@ -14,7 +14,7 @@ public enum PdfPageSize
     A5,
     A6,
 
-    // US Standard Sizes
+    // US Standard Sizes (portrait orientation, except Ledger, which is wide)
     Executive,
     Ledger,
     Legal,

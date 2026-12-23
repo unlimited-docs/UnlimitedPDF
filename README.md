@@ -60,7 +60,7 @@ pdfDocument.Save("unlimited-pdf-sample.pdf");
 
 | Capability | What you get | Guide | Try it |
 |---|---|---|---|
-| Create PDFs | Text at any position, tables with colors, borders, and spans, page sizes | [Create PDFs](docs/guides/create-pdfs.md) | [Demo](https://unlimitedpdf.dev/playground/create/text-and-pages) |
+| Create PDFs | Text at any position, tables with colors, borders, and spans, page sizes, portrait and landscape pages (from 1.3.0) | [Create PDFs](docs/guides/create-pdfs.md) | [Demo](https://unlimitedpdf.dev/playground/create/text-and-pages) |
 | Images | JPEG and PNG, fit modes, images in table cells, each image stored once | [Add images](docs/guides/images.md) | [Demo](https://unlimitedpdf.dev/playground/create/images) |
 | Tables across pages | Long tables continue on new pages, with header rows repeated | [Tables across pages](docs/guides/tables-across-pages.md) | [Demo](https://unlimitedpdf.dev/playground/create/tables) |
 | Headers, footers & flow | Page numbers, first, last, odd, and even page settings, content that flows across pages | [Headers, footers & flow](docs/guides/headers-footers-and-flow.md) | [Demo](https://unlimitedpdf.dev/playground/create/headers-and-footers) |

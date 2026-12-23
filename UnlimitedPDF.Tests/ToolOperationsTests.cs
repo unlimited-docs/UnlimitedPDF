@@ -154,7 +154,7 @@ public class ToolOperationsTests
             """;
         var added = new Dictionary<string, byte[]> { ["LOGO.png"] = new PngBuilder { Width = 8, Height = 8 }.Build() };
 
-        var result = await ToolOperations.HtmlToPdfAsync(Html, added, PdfPageSize.A4, "invoice.pdf");
+        var result = await ToolOperations.HtmlToPdfAsync(Html, added, PdfPageSize.A4, PdfPageOrientation.Portrait, "invoice.pdf");
 
         Assert.True(result.Succeeded, result.Error);
         PdfStructureChecker.AssertValid(result.File!.Bytes);
@@ -166,7 +166,7 @@ public class ToolOperationsTests
     [Fact]
     public async Task Html_script_is_not_run_and_the_pdf_is_still_made()
     {
-        var result = await ToolOperations.HtmlToPdfAsync("<p>Hi</p><script>alert(1)</script>", new Dictionary<string, byte[]>(), PdfPageSize.A4, "x.pdf");
+        var result = await ToolOperations.HtmlToPdfAsync("<p>Hi</p><script>alert(1)</script>", new Dictionary<string, byte[]>(), PdfPageSize.A4, PdfPageOrientation.Portrait, "x.pdf");
 
         Assert.True(result.Succeeded, result.Error);
         Assert.DoesNotContain("alert", Encoding.Latin1.GetString(result.File!.Bytes), StringComparison.Ordinal);

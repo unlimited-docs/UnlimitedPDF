@@ -593,13 +593,14 @@ public static class PdfOperations
     /// golden tests save it with <see cref="PdfDocument.CompressStreams"/> off (WR-042).
     /// </summary>
     /// <param name="html">The loaded HTML.</param>
-    /// <param name="options">The page size, margins, fallback fonts, and bookmark choice, or null for the defaults.</param>
+    /// <param name="options">The page size and orientation, margins, fallback fonts, and bookmark choice, or null for
+    /// the defaults.</param>
     /// <returns>The document, not yet saved.</returns>
     internal static PdfDocument HtmlDocument(PdfHtml html, PdfHtmlConvertOptions? options)
     {
         if (html is null) throw new ArgumentNullException(nameof(html));
         options ??= new PdfHtmlConvertOptions();
-        var document = new PdfDocument(options.PageSize)
+        var document = new PdfDocument(options.PageSize, options.PageOrientation)
         {
             MarginTop = options.MarginTop,
             MarginBottom = options.MarginBottom,

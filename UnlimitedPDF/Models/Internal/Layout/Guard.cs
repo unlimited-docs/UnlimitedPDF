@@ -11,6 +11,18 @@ internal static class Guard
     #region Public Methods
 
     /// <summary>
+    /// Throws when <paramref name="value"/> is not a defined page orientation (WR-045).
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="paramName">The parameter name.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not defined.</exception>
+    public static void Defined(PdfPageOrientation value, string paramName)
+    {
+        if (value is not (PdfPageOrientation.Portrait or PdfPageOrientation.Landscape))
+            throw new ArgumentOutOfRangeException(paramName, value, "The page orientation is not a defined value.");
+    }
+
+    /// <summary>
     /// Throws when <paramref name="value"/> is NaN or infinite.
     /// </summary>
     /// <param name="value">The value.</param>

@@ -38,6 +38,7 @@ public class PdfDocument
     private double _marginTop;
     private bool _metadataCopied;
     private PdfRawObject? _metadataObject;
+    private PdfPageOrientation? _pageOrientation;
     private int _signedItems;
 
     #endregion
@@ -68,6 +69,22 @@ public class PdfDocument
         _objects.AddObject(font);
     }
 
+    /// <summary>
+    /// Creates a document whose pages have the given size and orientation (WR-045). <see cref="PageSize"/> and
+    /// <see cref="PageOrientation"/> can change them for pages added later.
+    /// </summary>
+    /// <param name="pageSize">The page size.</param>
+    /// <param name="pageOrientation">The page orientation.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="pageOrientation"/> is not a defined value.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Creates a document whose pages have the given size and orientation.")]
+    public PdfDocument(PdfPageSize pageSize, PdfPageOrientation pageOrientation)
+        : this(pageSize)
+    {
+        Guard.Defined(pageOrientation, nameof(pageOrientation));
+        _pageOrientation = pageOrientation;
+    }
+
     #endregion
 
     #region Methods
@@ -81,7 +98,21 @@ public class PdfDocument
     /// <returns>A <see cref="PdfPage"/> object to which content can be added.</returns>
     [AddedVersion("0.0.2")]
     [Description("Adds a new page to the PDF document and returns a page object for adding content.")]
-    public PdfPage AddPage() => AddPage(PageDimensions.From(PageSize));
+    public PdfPage AddPage() => AddPage(CurrentPageDimensions);
+
+    /// <summary>
+    /// Adds a new page of the document's <see cref="PageSize"/> with its own orientation, and returns a page object for
+    /// adding content. <see cref="PageOrientation"/> is not changed, so later pages follow the document again; pages a
+    /// table or the body flow continues onto from this one keep its orientation (WR-045). When the body flow is used,
+    /// the page also acts as a page break.
+    /// </summary>
+    /// <param name="pageOrientation">This page's orientation.</param>
+    /// <returns>A <see cref="PdfPage"/> object to which content can be added.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="pageOrientation"/> is not a defined
+    /// value.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Adds a new page with its own orientation and returns a page object for adding content.")]
+    public PdfPage AddPage(PdfPageOrientation pageOrientation) => AddPage(PageDimensions.From(PageSize, pageOrientation));
 
     /// <summary>
     /// Adds a new page of an exact size, whatever <see cref="PageSize"/> is, and returns a page object for adding
@@ -291,6 +322,7 @@ public class PdfDocument
         // Every new object is built first; the document changes only once nothing can fail.
         if (!_importedObjects.TryGetValue(file, out var shared)) shared = new Dictionary<int, int>();
         var imported = new PageImporter(file, shared).Import(pageIndexes, _objects.Objects.Max(o => o.ObjectNumber) + 1, trimResources);
+        var flowSize = CurrentPageDimensions;
 
         foreach (var obj in imported.Objects) _objects.AddObject(obj);
         foreach (var (source, copy) in imported.Shareable) shared[source] = copy;
@@ -302,7 +334,7 @@ public class PdfDocument
         foreach (int number in imported.PageNumbers)
         {
             var pageObject = byNumber[number];
-            var entry = new PageEntry(null, null, pageObject, PageDimensions.From(PageSize)) { FlowStart = Body.Items.Count };
+            var entry = new PageEntry(null, null, pageObject, flowSize) { FlowStart = Body.Items.Count };
             _pages.Kids.Add(new PdfIndirectReference(objectNumber: number));
             _pageEntries.Add(entry);
             entries.Add(entry);
@@ -324,11 +356,13 @@ public class PdfDocument
     }
 
     /// <summary>
-    /// Records the page size of the library's first flow page when the first flow item comes before any caller page.
+    /// Records the size of the page the library adds for the next flow item, when that item is the first one before any
+    /// caller page or the first one after imported pages (WR-045).
     /// </summary>
     internal void FlowItemAdding()
     {
-        if (_pageEntries.Count == 0 && _flowRootSize is null) _flowRootSize = PageDimensions.From(PageSize);
+        if (_pageEntries.Count == 0 && _flowRootSize is null) _flowRootSize = CurrentPageDimensions;
+        if (FlowStartsAfterImport()) _pageEntries[_pageEntries.Count - 1].PageSize = CurrentPageDimensions;
     }
 
     /// <summary>
@@ -343,6 +377,7 @@ public class PdfDocument
     internal double QueryRemaining()
     {
         var roots = Roots();
+        if (FlowStartsAfterImport()) roots[roots.Count - 1] = roots[roots.Count - 1] with { Size = CurrentPageDimensions };
 
         // The live plan is reused only while nothing it already planned can have changed: the layout settings, the
         // caller pages, and the page-coordinate tables on them (WR-033).
@@ -358,7 +393,7 @@ public class PdfDocument
         try
         {
             _livePlanner.Advance(roots, Body.Items, Body.Items.Count, roots.Count - 1);
-            (page, value) = _livePlanner.Probe(Geometry(1, PageDimensions.From(PageSize)));
+            (page, value) = _livePlanner.Probe(Geometry(1, CurrentPageDimensions));
         }
         catch
         {
@@ -371,7 +406,7 @@ public class PdfDocument
         for (; _signedItems < Body.Items.Count; _signedItems++)
             Body.Items[_signedItems].MeasuredSignature = PagePlanner.Signature(Body.Items[_signedItems]);
 
-        _queries.Add(new RemainingQuery(Body.Items.Count, _pageEntries.Count, PageDimensions.From(PageSize), page, value, SettingsSignature()));
+        _queries.Add(new RemainingQuery(Body.Items.Count, _pageEntries.Count, CurrentPageDimensions, page, value, SettingsSignature()));
         return value;
     }
 
@@ -433,8 +468,10 @@ public class PdfDocument
         {
             // A read taken before any page existed is checked against the page the next item really landed on.
             int rootIndex = query.CallerPages == 0 ? (roots.Count > 0 ? 0 : -1) : query.CallerPages - 1 + (hasFlowRoot ? 1 : 0);
+            var root = rootIndex < 0 ? null : roots[rootIndex];
+            bool pageNeverAdded = false;
             (int Page, double Value) now;
-            if (rootIndex < 0)
+            if (root is null)
             {
                 now = (1, Math.Max(0, Geometry(1, query.PageSize).BodyHeight));
             }
@@ -442,14 +479,25 @@ public class PdfDocument
             {
                 planner.Advance(roots, Body.Items, query.FlowCount, rootIndex);
                 now = planner.Probe(Geometry(1, query.PageSize));
+
+                // With no flow item between imported pages and what comes next, the page a read there was for is never
+                // added, so the read is checked at the size it was given (WR-045).
+                int nextFlowStart = rootIndex + 1 < roots.Count ? roots[rootIndex + 1].FlowStart : Body.Items.Count;
+                pageNeverAdded = query.CallerPages > 0 && root.IsImported && root.FlowStart == nextFlowStart;
+                if (pageNeverAdded) now.Value = Math.Max(0, Geometry(now.Page, query.PageSize).BodyHeight);
             }
 
             if (now.Page == query.PageNumber && Math.Abs(now.Value - query.Value) <= 1e-6) continue;
 
+            // Only a read taken before any page, or after imported pages and before their first flow item, depends on the
+            // size and orientation set then; every later one uses its page's own (WR-045).
+            bool pageChanged = root is not null && !pageNeverAdded && root.Size != query.PageSize
+                && query.FlowCount == root.FlowStart && (query.CallerPages == 0 || root.IsImported);
+
             string cause;
-            if (query.Settings != settings)
+            if (pageChanged || query.Settings != settings)
             {
-                cause = "the page layout settings (a margin, band height, body margin, or page settings) changed";
+                cause = "the page layout settings (the page size, orientation, a margin, band height, body margin, or page settings) changed";
             }
             else
             {
@@ -789,6 +837,14 @@ public class PdfDocument
         return sb.ToString();
     }
 
+    // Whether the next flow item is the first one after imported pages: it goes on a page the library adds, which takes
+    // the size and orientation in effect when that item is added (WR-045).
+    private bool FlowStartsAfterImport()
+    {
+        var last = _pageEntries.Count > 0 ? _pageEntries[_pageEntries.Count - 1] : null;
+        return last is { Builder: null } && last.FlowStart == Body.Items.Count;
+    }
+
     // The geometry of a page from the document settings and the page settings, without Last-page settings, which may
     // change content only (WR-030, WR-032).
     private PageGeometry Geometry(int number, PageDimensions size) => PageGeometry.Create(size, SettingsFor(number));
@@ -840,7 +896,7 @@ public class PdfDocument
 
         // Materialize the pages the plan needs: the library's first flow page, then continuation pages, root by root.
         if (NeedsFlowRoot() && _flowRoot is null)
-            _flowRoot = CreatePageEntry(_flowRootSize ?? PageDimensions.From(PageSize), pageNumber: 1, continuationIndex: 0);
+            _flowRoot = CreatePageEntry(_flowRootSize ?? CurrentPageDimensions, pageNumber: 1, continuationIndex: 0);
         var rootEntries = (_flowRoot is not null ? new[] { _flowRoot } : Array.Empty<PageEntry>()).Concat(_pageEntries).ToList();
         int[] used = new int[rootEntries.Count];
         foreach (var page in planned) used[page.RootIndex] = Math.Max(used[page.RootIndex], page.ChainIndex + 1);
@@ -1155,7 +1211,7 @@ public class PdfDocument
     private List<PlanRoot> Roots()
     {
         var roots = new List<PlanRoot>(_pageEntries.Count + 1);
-        if (NeedsFlowRoot()) roots.Add(new PlanRoot(null, _flowRoot?.PageSize ?? _flowRootSize ?? PageDimensions.From(PageSize), Array.Empty<PdfTable>(), 0));
+        if (NeedsFlowRoot()) roots.Add(new PlanRoot(null, _flowRoot?.PageSize ?? _flowRootSize ?? CurrentPageDimensions, Array.Empty<PdfTable>(), 0));
         foreach (var entry in _pageEntries)
         {
             roots.Add(entry.Builder is { } builder
@@ -1229,7 +1285,6 @@ public class PdfDocument
 
     private string SettingsSignature() => string.Join(
         ";",
-        PageSize.ToString(),
         PdfNumber.Format(MarginTop),
         PdfNumber.Format(MarginBottom),
         PdfNumber.Format(MarginLeft),
@@ -1573,6 +1628,9 @@ public class PdfDocument
     [Description("Gets or sets whether saving compresses the page content and other streams the library writes. The default is true.")]
     public bool CompressStreams { get; set; } = true;
 
+    // The dimensions a page added now takes: the page size, turned when an orientation is set (WR-001, WR-045).
+    private PageDimensions CurrentPageDimensions => PageDimensions.From(PageSize, _pageOrientation);
+
     /// <summary>
     /// Gets or sets whether saving fails with <see cref="PdfTextException"/>, before anything is written, when text
     /// added through <see cref="PdfPage.AddText(string, double, double, double)"/>, headers, footers, the body flow,
@@ -1697,6 +1755,26 @@ public class PdfDocument
         || MarginLeft > 0 || MarginRight > 0 || _rules.Count > 0 || _queries.Count > 0;
 
     /// <summary>
+    /// Gets or sets the orientation of pages added from now on (WR-045). It turns <see cref="PageSize"/> only: a page
+    /// added with an exact width and height is used as given, and pages already added keep theirs. One page can have
+    /// its own orientation through <see cref="AddPage(PdfPageOrientation)"/>. Until it is set,
+    /// each size keeps its own shape, and this returns that shape: <see cref="PdfPageOrientation.Landscape"/> for
+    /// <see cref="PdfPageSize.Ledger"/>, <see cref="PdfPageOrientation.Portrait"/> for every other size.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a defined orientation.</exception>
+    [AddedVersion("1.3.0")]
+    [Description("Gets or sets the orientation of pages added from now on.")]
+    public PdfPageOrientation PageOrientation
+    {
+        get => _pageOrientation ?? PageSize.OwnOrientation();
+        set
+        {
+            Guard.Defined(value, nameof(value));
+            _pageOrientation = value;
+        }
+    }
+
+    /// <summary>
     /// Gets or sets the default page size for the document.
     /// </summary>
     public PdfPageSize PageSize { get; set; }
@@ -1727,6 +1805,8 @@ public class PdfDocument
         public List<PageEntry> Chain { get; } = new();
 
         public int FlowStart { get; set; }
+
+        public PageDimensions PageSize { get; set; } = PageSize;
     }
 
     /// <summary>

@@ -4,7 +4,7 @@ using UnlimitedPDF;
 namespace UnlimitedPDF.Demos.BlazorWasm.Samples;
 
 /// <summary>
-/// Text and pages: a page size, text at a chosen position and size, and several pages.
+/// Text and pages: a page size and orientation, text at a chosen position and size, and several pages.
 /// </summary>
 public static class TextBasicsSample
 {
@@ -20,7 +20,7 @@ public static class TextBasicsSample
     public static PdfDocument Build(TextBasicsInput input)
     {
         // Coordinates are in points (1/72 inch), measured from the bottom-left corner of the page.
-        var document = new PdfDocument(input.PageSize);
+        var document = new PdfDocument(input.PageSize, input.PageOrientation);
         var pageCount = Math.Clamp(input.PageCount, 1, 100);
 
         for (int pageNumber = 1; pageNumber <= pageCount; pageNumber++)

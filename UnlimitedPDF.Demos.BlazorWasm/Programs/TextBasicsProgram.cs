@@ -1,5 +1,5 @@
-// Text and pages: a page size, text at a chosen position and size, and several pages.
-// A complete console program: it writes text-and-pages.pdf.
+// Text and pages: a page size and orientation, text at a chosen position, and several pages.
+// A complete console program: it writes text-and-pages.pdf. It needs UnlimitedPDF 1.3.0 or later.
 //
 // Run it:
 //   1. dotnet new console -n TextBasicsExample
@@ -19,6 +19,7 @@ public static class Program
     {
         // The sample data: change it, run again, and open text-and-pages.pdf.
         PdfPageSize pageSize = PdfPageSize.A4;
+        PdfPageOrientation pageOrientation = PdfPageOrientation.Portrait;
         int pageCount = 2;
         string heading = "Hello from UnlimitedPDF";
         string bodyText =
@@ -28,7 +29,7 @@ public static class Program
         int y = 760;
 
         // Coordinates are in points (1/72 inch), measured from the bottom-left corner of the page.
-        var document = new PdfDocument(pageSize);
+        var document = new PdfDocument(pageSize, pageOrientation);
         pageCount = Math.Clamp(pageCount, 1, 100);
 
         for (int pageNumber = 1; pageNumber <= pageCount; pageNumber++)

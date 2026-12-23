@@ -19,6 +19,7 @@ public class HtmlGoldenTests
         new object[] { "html-report" },
         new object[] { "html-newsletter" },
         new object[] { "html-letter" },
+        new object[] { "html-landscape" },
         new object[] { "html-resume" }
     };
 
@@ -49,7 +50,9 @@ public class HtmlGoldenTests
         Assert.True(warnings.Count == 0, string.Join("; ", warnings.Select(w => w.Kind + " " + w.Source + " " + w.Message)));
         Assert.Equal(first, second);
         Assert.Equal(first, german);
-        Assert.True(name != "html-statement" || pages >= 2, "The statement runs over several pages.");
+        Assert.True(name is not ("html-statement" or "html-landscape") || pages >= 2, "The statement runs over several pages.");
+        Assert.All(PdfPageReader.Read(first), page => Assert.Equal(
+            name == "html-landscape" ? "[0 0 841.89 595.28]" : "[0 0 595.28 841.89]", page.MediaBox));
     }
 
     [Fact]
@@ -69,7 +72,7 @@ public class HtmlGoldenTests
             string source = Source(name);
             File.WriteAllText(Path.Combine(pack, name + ".html"), source, new UTF8Encoding(false));
             var html = PdfHtml.FromFile(Path.Combine(pack, name + ".html"));
-            PdfOperations.ConvertHtml(html, Path.Combine(pack, name + ".pdf"), new PdfHtmlConvertOptions { HeadingBookmarks = name == "html-report" });
+            PdfOperations.ConvertHtml(html, Path.Combine(pack, name + ".pdf"), Options(name));
             Assert.Empty(html.Warnings);
         }
     }
@@ -81,7 +84,7 @@ public class HtmlGoldenTests
     internal static string Source(string name) => name switch
     {
         "html-invoice" => HtmlTemplates.Invoice,
-        "html-statement" => HtmlTemplates.Statement(),
+        "html-statement" or "html-landscape" => HtmlTemplates.Statement(),
         "html-report" => HtmlTemplates.Report,
         "html-newsletter" => HtmlTemplates.Newsletter,
         "html-letter" => HtmlTemplates.Letter,
@@ -94,7 +97,7 @@ public class HtmlGoldenTests
     {
         var html = PdfHtml.FromString(Source(name), new PdfHtmlLoadOptions { ResourceResolver = Images, FailOnWarning = false });
         using var stream = new MemoryStream();
-        var document = PdfOperations.HtmlDocument(html, new PdfHtmlConvertOptions { HeadingBookmarks = name == "html-report" });
+        var document = PdfOperations.HtmlDocument(html, Options(name));
         document.CompressStreams = compressStreams;
         document.Save(stream);
         warnings = html.Warnings;
@@ -111,6 +114,18 @@ public class HtmlGoldenTests
         "banner.png" => new MemoryStream(new JpegBuilder { Width = 80, Height = 20 }.Build()),
         _ => null
     };
+
+    #endregion
+
+    #region Private Methods
+
+    // The statement again, on landscape pages (WR-045).
+    private static PdfHtmlConvertOptions Options(string name)
+    {
+        var options = new PdfHtmlConvertOptions { HeadingBookmarks = name == "html-report" };
+        if (name == "html-landscape") options.PageOrientation = PdfPageOrientation.Landscape;
+        return options;
+    }
 
     #endregion
 
